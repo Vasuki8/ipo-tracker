@@ -1,0 +1,148 @@
+"""How much of a year's IPO class BSE's notices cover, and whether they agree
+with the price files.
+
+Needs the year's NSE IPO list (pipeline.listings), BSE price files, and BSE
+notices from mid-December of the year before (anchor allocations for early
+January listings are announced then).
+
+Usage:
+  python -m pipeline.notice_coverage --year 2024
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import subprocess
+from pathlib import Path
+
+import pandas as pd
+import requests
+
+from pipeline import bse_bhavcopy, bse_notices
+from pipeline.listings import WARMUP_DAYS
+from pipeline.nse_bhavcopy import UA
+
+ROOT = Path(__file__).resolve().parent.parent
+WORK_DIR = ROOT / "data" / "work"
+
+
+def bse_new_listings(year: int) -> pd.DataFrame:
+    """Shares that first traded on BSE in the year with a previous close of 0."""
+    bse = bse_bhavcopy.load_range(dt.date(year - 1, 12, 1), dt.date(year, 12, 31))
+    first = bse.sort_values("date").groupby("symbol", as_index=False).first()
+    start = bse["date"].min() + pd.Timedelta(days=WARMUP_DAYS)
+    new = first[(first["date"] >= start) & (first["prev_close"] == 0) & (first["date"].dt.year == year)]
+    return new.assign(sme=new["series"].isin(bse_bhavcopy.SME_GROUPS))
+
+
+def letter_text(url: str, session: requests.Session) -> str | None:
+    """Text of an anchor allocation letter, or None if it isn't a PDF with text."""
+    path = bse_notices.fetch_attachment(url, session)
+    if path.read_bytes()[:4] != b"%PDF":
+        return None
+    text = subprocess.run(["pdftotext", str(path), "-"], capture_output=True, text=True).stdout
+    return text if text.strip() else None
+
+
+def match_anchors(anchors: pd.DataFrame, listings: pd.DataFrame) -> pd.Series:
+    """ISIN for each anchor notice, via the company's listing notice name."""
+    by_key = listings.drop_duplicates("key").set_index("key")["isin"]
+    by_prefix = (listings.assign(p=listings["key"].str.split().str[:3].str.join(" "))
+                 .drop_duplicates("p", keep=False).set_index("p")["isin"])
+    prefix = anchors["key"].str.split().str[:3].str.join(" ")
+    return anchors["key"].map(by_key).fillna(prefix.map(by_prefix))
+
+
+def run(year: int) -> pd.DataFrame:
+    listings, anchors = bse_notices.ipo_notices(dt.date(year - 1, 12, 15), dt.date(year, 12, 31))
+    listings = listings[pd.to_datetime(listings["listing_date"]).dt.year == year]
+    anchors["isin"] = match_anchors(anchors, listings)
+    anchors = anchors.dropna(subset=["isin"]).drop_duplicates("isin")
+
+    ours = pd.read_csv(WORK_DIR / f"nse_ipos_{year}.csv", parse_dates=["listing_date"])
+    ours = ours[ours["likely_ipo"] & ~ours["needs_review"]]
+    new_bse = bse_new_listings(year)
+
+    # One row per IPO: NSE IPOs, plus public issues listed on BSE only.
+    nse = ours[["isin", "symbol", "board", "listing_date", "issue_price"]].assign(listed_on="NSE+BSE or NSE")
+    bse_only = listings[~listings["isin"].isin(set(ours["isin"]))].copy()
+    bse_only = pd.DataFrame({
+        "isin": bse_only["isin"], "symbol": bse_only["scrip_code"],
+        "board": bse_only["group"].isin(bse_bhavcopy.SME_GROUPS).map({True: "SME", False: "Mainboard"}),
+        "listing_date": pd.to_datetime(bse_only["listing_date"]), "issue_price": None, "listed_on": "BSE only"})
+    ipos = pd.concat([nse, bse_only], ignore_index=True)
+
+    ln = listings.drop_duplicates("isin").set_index("isin")
+    ipos["notice_issue_price"] = ipos["isin"].map(ln["issue_price"])
+    ipos["notice_listing_date"] = pd.to_datetime(ipos["isin"].map(ln["listing_date"]))
+    ipos["market_lot"] = ipos["isin"].map(ln["market_lot"])
+    ipos["scrip_code"] = ipos["isin"].map(ln["scrip_code"])
+    an = anchors.set_index("isin")
+    ipos["anchor_shares"] = ipos["isin"].map(an["anchor_shares"])
+    ipos["anchor_price"] = ipos["isin"].map(an["anchor_price"])
+    ipos["anchor_notice"] = ipos["isin"].map(an["notice"])
+
+    # BSE-only issues: check the notice against BSE's own price file.
+    first_bse = new_bse.set_index("symbol")
+    is_bse_only = ipos["listed_on"] == "BSE only"
+    ipos.loc[is_bse_only, "first_bse_trade"] = ipos.loc[is_bse_only, "scrip_code"].map(first_bse["date"])
+    ipos.loc[is_bse_only, "first_bse_open"] = ipos.loc[is_bse_only, "scrip_code"].map(first_bse["open"])
+
+    session = requests.Session()
+    session.headers["User-Agent"] = UA
+    managers = {}
+    for isin, url in an["letter_url"].dropna().items():
+        if isin in set(ipos["isin"]):
+            text = letter_text(url, session)
+            managers[isin] = "; ".join(bse_notices.lead_managers(text)) if text else "(no text in letter)"
+    ipos["lead_managers"] = ipos["isin"].map(managers)
+
+    WORK_DIR.mkdir(parents=True, exist_ok=True)
+    ipos.to_csv(WORK_DIR / f"bse_notice_coverage_{year}.csv", index=False)
+    report(ipos, new_bse, listings)
+    return ipos
+
+
+def report(ipos: pd.DataFrame, new_bse: pd.DataFrame, listings: pd.DataFrame) -> None:
+    has_notice = ipos["notice_issue_price"].notna()
+    has_anchor = ipos["anchor_shares"].notna()
+    named = ipos["lead_managers"].fillna("").str.len().gt(0) & ~ipos["lead_managers"].fillna("").str.startswith("(")
+    groups = ipos.groupby(["listed_on", "board"])
+    table = pd.DataFrame({
+        "ipos": groups.size(),
+        "listing_notice": has_notice.groupby([ipos["listed_on"], ipos["board"]]).sum(),
+        "anchor_notice": has_anchor.groupby([ipos["listed_on"], ipos["board"]]).sum(),
+        "lead_managers_named": named.groupby([ipos["listed_on"], ipos["board"]]).sum(),
+    })
+    print(table.to_string())
+
+    nse = ipos[(ipos["listed_on"] != "BSE only") & has_notice]
+    print(f"\nNSE IPOs with a BSE listing notice: {len(nse)}")
+    print(f"  issue price agrees with the price files: {int((nse['notice_issue_price'] == nse['issue_price']).sum())}")
+    print(f"  listing date agrees: {int((nse['notice_listing_date'] == nse['listing_date']).sum())}")
+    anchored = ipos[has_anchor & ipos["issue_price"].notna()]
+    print(f"  anchor price equals issue price: {int((anchored['anchor_price'] == anchored['issue_price']).sum())}"
+          f" of {len(anchored)}")
+
+    bo = ipos[ipos["listed_on"] == "BSE only"]
+    print(f"\nPublic issues listed on BSE only: {len(bo)} ({int((bo['board'] == 'SME').sum())} SME)")
+    print(f"  first BSE trade on the notice's listing date: "
+          f"{int((bo['first_bse_trade'] == bo['notice_listing_date']).sum())}")
+    gain = bo["first_bse_open"] / bo["notice_issue_price"] - 1
+    print(f"  listing-day open vs issue price: median {gain.median():+.1%}, range {gain.min():+.1%} to {gain.max():+.1%}")
+    sme_new = new_bse[new_bse["sme"]]
+    covered = sme_new["symbol"].isin(set(listings["scrip_code"]))
+    print(f"\nBSE SME new listings in the price files: {len(sme_new)}; with a public-issue listing notice: "
+          f"{int(covered.sum())}")
+    if (~covered).any():
+        print(sme_new[~covered][["date", "symbol", "name", "series", "open"]].to_string(index=False))
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--year", type=int, required=True)
+    run(parser.parse_args(argv).year)
+
+
+if __name__ == "__main__":
+    main()

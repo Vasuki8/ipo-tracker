@@ -1,0 +1,261 @@
+"""BSE's exchange notices: listing details, issue prices and anchor allocations.
+
+BSE numbers its notices by day: 20241014-1, 20241014-2, ... Each has a page at
+www.bseindia.com with its category, subject, text and attachments. A number
+past the day's last notice returns an empty page, so a day is scanned until
+several numbers in a row come back empty. Days without notices (weekends,
+holidays) cost only those few requests.
+
+Two notice types matter for IPOs:
+- "Listing of Equity Shares of X", the version that gives the listing date:
+  issue price, shares issued, ISIN, scrip code, market lot (the lot size for
+  SME issues) and allotment date.
+- "Public Issue of X - Allocation to Anchor Investors": anchor shares and
+  price, with the company's allocation letter attached (it names every anchor
+  investor and the lead managers).
+
+Usage:
+  python -m pipeline.bse_notices fetch --start 2023-12-15 --end 2024-12-31
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import gzip
+import html
+import json
+import re
+import time
+from pathlib import Path
+
+import requests
+
+from pipeline.nse_bhavcopy import DELAY_S, UA
+
+ROOT = Path(__file__).resolve().parent.parent
+RAW_DIR = ROOT / "data" / "raw" / "bse_notices"
+URL = "https://www.bseindia.com/markets/MarketInfo/DispNewNoticesCirculars.aspx?page={day:%Y%m%d}-{n}"
+EMPTY_IN_A_ROW = 8      # numbering sometimes skips a number or two
+MAX_PER_DAY = 400
+REFUSED = {403, 429}
+
+_FIELDS = re.compile(r"Notice No\.\s*(\S+)\s*Notice Date\s*(.*?)\s*Category\s*(.*?)\s*Segment\s*(.*?)"
+                     r"\s*Subject\s*(.*?)\s*Content\s*(.*)")
+_ATTACHMENT = re.compile(r"href=['\"]?(https://www\.bseindia\.com/markets/MarketInfo/DownloadAttach\.aspx"
+                         r"\?id=[^'\" >]+)['\"]?[^>]*>([^<]*)</a>")
+
+
+def path_for(day: dt.date) -> Path:
+    return RAW_DIR / f"{day:%Y}" / f"{day:%Y%m%d}.jsonl.gz"
+
+
+def page_text(page: str) -> str:
+    body = re.sub(r"(?s)<script.*?</script>|<style.*?</style>", "", page)
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", body))).replace("\xa0", " ").strip()
+
+
+def parse_notice(page: str) -> dict | None:
+    """Fields of a notice page, or None if the page is empty (no such notice)."""
+    m = _FIELDS.search(page_text(page))
+    if not m:
+        return None
+    number, date, category, segment, subject, content = m.groups()
+    attachments = [{"name": html.unescape(name).strip(), "url": html.unescape(url)}
+                   for url, name in _ATTACHMENT.findall(page)]
+    subject = re.sub(r"\s*Attachments\s.*$", "", subject)  # attachment names follow the subject
+    return {"notice": number, "date": date, "category": category, "segment": segment,
+            "subject": subject, "content": content, "attachments": attachments}
+
+
+def _get(session: requests.Session, url: str) -> requests.Response:
+    for attempt in range(4):
+        try:
+            r = session.get(url, timeout=60)
+        except requests.RequestException:
+            if attempt == 3:
+                raise
+        else:
+            if r.status_code == 200:
+                return r
+            if r.status_code in REFUSED and attempt == 3:
+                raise SystemExit(f"BSE refused {url} with {r.status_code}; stopping.")
+        time.sleep(5 * 3 ** attempt)
+    r.raise_for_status()
+    return r
+
+
+def fetch_day(day: dt.date, session: requests.Session) -> int:
+    """Scan one day's notices and save them. Returns the number found."""
+    target = path_for(day)
+    if target.exists():
+        return -1
+    found, empty = [], 0
+    for n in range(1, MAX_PER_DAY):
+        r = _get(session, URL.format(day=day, n=n))
+        notice = parse_notice(r.text)
+        if notice is None:
+            empty += 1
+            if empty >= EMPTY_IN_A_ROW:
+                break
+        else:
+            empty = 0
+            notice["n"] = n
+            notice["html"] = r.text
+            found.append(notice)
+        time.sleep(DELAY_S)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_suffix(".tmp")
+    with gzip.open(tmp, "wt", encoding="utf-8") as fh:
+        for notice in found:
+            fh.write(json.dumps(notice, ensure_ascii=False) + "\n")
+    tmp.rename(target)
+    return len(found)
+
+
+def fetch_range(start: dt.date, end: dt.date) -> None:
+    session = requests.Session()
+    session.headers["User-Agent"] = UA
+    day = start
+    while day <= end:
+        n = fetch_day(day, session)
+        print(f"{day} {'cached' if n < 0 else n}", flush=True)
+        day += dt.timedelta(days=1)
+
+
+def load_range(start: dt.date, end: dt.date, with_html: bool = False) -> list[dict]:
+    out = []
+    day = start
+    while day <= end:
+        path = path_for(day)
+        if path.exists():
+            with gzip.open(path, "rt", encoding="utf-8") as fh:
+                for line in fh:
+                    notice = json.loads(line)
+                    if not with_html:
+                        notice.pop("html", None)
+                    notice["day"] = day
+                    out.append(notice)
+        day += dt.timedelta(days=1)
+    return out
+
+
+# ------------------------------------------------------------------ parsing
+
+_LISTING_SUBJECT = re.compile(r"^Listing of Equity Shares of (.+?)\.?$", re.I)
+_ANCHOR_SUBJECT = re.compile(r"Public Issue of (.+?)\s*[-–]+\s*Allocation to Anchor Investors", re.I)
+
+
+def _num(text: str | None) -> float | None:
+    return float(text.replace(",", "")) if text else None
+
+
+def _search(pattern: str, text: str) -> str | None:
+    m = re.search(pattern, text, re.I)
+    return m.group(1).strip() if m else None
+
+
+def parse_listing(notice: dict) -> dict | None:
+    """Details from a listing notice for a public issue, or None for any other notice."""
+    m = _LISTING_SUBJECT.match(notice["subject"])
+    text = notice["content"]
+    price = _search(r"Issue Price for the current Public issue\s*:?\s*Rs\.?\s*([\d,]+(?:\.\d+)?)", text)
+    if not m or price is None:
+        return None
+    effective = _search(r"effective from \w+day,\s*(\w+ \d{1,2},\s*\d{4})", text)
+    allotment = _search(r"Date of Allotment in the public issue\s*:?\s*(\w+ \d{1,2},\s*\d{4})", text)
+    return {
+        "company": m.group(1).strip(),
+        "notice": notice["notice"],
+        "listing_date": dt.datetime.strptime(effective, "%B %d, %Y").date() if effective else None,
+        "group": _search(r"in the list of\s*'\s*([A-Z]+)\s*'", text),
+        "issue_price": _num(price),
+        "shares": _num(_search(r"No\. of Securities\s*([\d,]+)", text)),
+        "scrip_code": _search(r"Scrip Code\s*(\d{6})", text),
+        "isin": _search(r"ISIN No\.?\s*(IN[A-Z0-9]{10})", text),
+        "market_lot": _num(_search(r"Market Lot\s*([\d,]+)", text)),
+        "allotment_date": dt.datetime.strptime(allotment, "%B %d, %Y").date() if allotment else None,
+    }
+
+
+def parse_anchor(notice: dict) -> dict | None:
+    """Anchor allocation from a notice, or None for any other notice."""
+    m = _ANCHOR_SUBJECT.search(notice["subject"])
+    if not m:
+        return None
+    text = notice["content"]
+    return {
+        "company": m.group(1).strip(),
+        "notice": notice["notice"],
+        "anchor_shares": _num(_search(r"([\d,]+)\s*equity shares have been subscribed", text)),
+        "anchor_price": _num(_search(r"subscribed[^.]*?at\s*Rs\.?\s*([\d,]+(?:\.\d+)?)", text)),
+        "letter_url": next((a["url"] for a in notice["attachments"]), None),
+    }
+
+
+def ipo_notices(start: dt.date, end: dt.date) -> tuple["pd.DataFrame", "pd.DataFrame"]:
+    """Parsed listing notices (public issues only) and anchor notices in a date range."""
+    import pandas as pd
+    listings, anchors = [], []
+    for notice in load_range(start, end):
+        if (row := parse_listing(notice)) is not None:
+            listings.append(row)
+        if (row := parse_anchor(notice)) is not None:
+            row["notice_day"] = notice["day"]
+            anchors.append(row)
+    listings = pd.DataFrame(listings).drop_duplicates("notice")
+    anchors = pd.DataFrame(anchors).drop_duplicates("notice")
+    for df in (listings, anchors):
+        df["key"] = df["company"].map(name_key)
+    return listings, anchors
+
+
+def name_key(name: str) -> str:
+    """Company name reduced for matching across notices ("Ltd." vs "Limited")."""
+    words = re.sub(r"[^a-z0-9 ]", " ", name.lower().replace("&", " and ")).split()
+    return " ".join(w for w in words if w not in {"limited", "ltd", "the", "private", "pvt"})
+
+
+ATTACH_DIR = ROOT / "data" / "raw" / "bse_notice_attachments"
+
+
+def fetch_attachment(url: str, session: requests.Session) -> Path:
+    """Download a notice attachment once; files are named by notice and attachment id."""
+    m = re.search(r"id=([\d-]+)&attachedId=([0-9a-f-]+)", url)
+    target = ATTACH_DIR / f"{m.group(1)}_{m.group(2)}"
+    if not target.exists():
+        r = _get(session, url)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(r.content)
+        time.sleep(DELAY_S)
+    return target
+
+
+_LEAD_MANAGERS = re.compile(
+    r"in consultation with\s+(?:the\s+)?(?:book running lead managers?,?\s*(?:namely\s*)?)?(.+?)\s*"
+    r"\(\s*(?:the\s+|collectively\s+)?[\"“”'‘’]*\s*(?:book running lead managers?|brlms?|lead managers?)\b",
+    re.I | re.S)
+_COMPANY = re.compile(r"(?:^|,|\band\b)\s*(?:and\s+)?(.+?\b(?:limited|ltd\.?|llp))(?=\s*(?:,|\band\b|$))", re.I)
+
+
+def lead_managers(letter_text: str) -> list[str]:
+    """Lead managers named in a company's anchor allocation letter, if it names them
+    the usual way ("in consultation with A, B and C ("Book Running Lead Managers")")."""
+    text = re.sub(r"\s+", " ", letter_text)
+    m = _LEAD_MANAGERS.search(text)
+    if not m:
+        return []
+    return [name.strip(" ,") for name in _COMPANY.findall(m.group(1))]
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    f = sub.add_parser("fetch")
+    f.add_argument("--start", type=dt.date.fromisoformat, required=True)
+    f.add_argument("--end", type=dt.date.fromisoformat, required=True)
+    args = parser.parse_args(argv)
+    fetch_range(args.start, args.end)
+
+
+if __name__ == "__main__":
+    main()

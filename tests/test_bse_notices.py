@@ -1,0 +1,89 @@
+"""Unit tests for parsing BSE notices. Texts follow real notices from October 2024."""
+import datetime as dt
+
+from pipeline import bse_notices
+
+LISTING_PAGE = """<table>
+<tr><td>Notice No.</td><td>20241010-39</td></tr>
+<tr><td>Notice Date</td><td>10 Oct 2024</td></tr>
+<tr><td>Category</td><td>Company related</td></tr>
+<tr><td>Segment</td><td>Equity</td></tr>
+<tr><td>Subject</td><td>Listing of Equity Shares of Khyati Global Ventures Limited</td></tr>
+<tr><td>Attachments</td><td><a class ='tablebluelink ' href=https://www.bseindia.com/markets/MarketInfo/DownloadAttach.aspx?id=20241010-39&attachedId=c06466b2-06e0-4fd9-8ab7-2675fa410978 target='_self' >Annexure II.pdf</a> ;</td></tr>
+<tr><td>Content</td><td>Trading Members of the Exchange are hereby informed that effective from Friday,
+October 11, 2024 , the Equity Shares of Khyati Global Ventures Limited shall be listed and admitted to
+dealings on the Exchange in the list of 'MT' Group of Securities. No. of Securities 6978100 Equity Shares
+of Rs.10/- each fully paid up Scrip Code 544270 ISIN No. INE0S9501014 Market Lot 1200
+Issue Price for the current Public issue Rs. 99/- per share (Face Value of Rs. 10/- and premium of Rs. 89/-)
+Date of Allotment in the public issue: October 9, 2024 Pari Pasu Yes</td></tr>
+</table>"""
+
+EMPTY_PAGE = """<table><tr><td>Notice No.</td><td></td></tr><tr><td>Subject</td><td></td></tr></table>"""
+
+
+def test_parse_notice_reads_fields_and_attachments():
+    n = bse_notices.parse_notice(LISTING_PAGE)
+    assert n["notice"] == "20241010-39"
+    assert n["category"] == "Company related"
+    assert n["subject"] == "Listing of Equity Shares of Khyati Global Ventures Limited"
+    assert n["attachments"] == [{
+        "name": "Annexure II.pdf",
+        "url": "https://www.bseindia.com/markets/MarketInfo/DownloadAttach.aspx?id=20241010-39"
+               "&attachedId=c06466b2-06e0-4fd9-8ab7-2675fa410978"}]
+
+
+def test_parse_notice_returns_none_past_the_last_number():
+    assert bse_notices.parse_notice(EMPTY_PAGE) is None
+
+
+def test_parse_listing():
+    row = bse_notices.parse_listing(bse_notices.parse_notice(LISTING_PAGE))
+    assert row == {
+        "company": "Khyati Global Ventures Limited", "notice": "20241010-39",
+        "listing_date": dt.date(2024, 10, 11), "group": "MT", "issue_price": 99.0, "shares": 6978100.0,
+        "scrip_code": "544270", "isin": "INE0S9501014", "market_lot": 1200.0,
+        "allotment_date": dt.date(2024, 10, 9)}
+
+
+def test_parse_listing_skips_the_advance_notice_without_a_price():
+    notice = {"notice": "20241010-1", "subject": "Listing of Equity Shares of Khyati Global Ventures Limited",
+              "content": "shall be listed and admitted to dealings on the Exchange in due course.",
+              "attachments": []}
+    assert bse_notices.parse_listing(notice) is None
+
+
+def test_parse_anchor():
+    notice = {"notice": "20241014-51",
+              "subject": "Public Issue of Hyundai Motor India Limited- Allocation to Anchor Investors",
+              "content": "under Anchor Investors (AIs) portion in the Public Issue of Hyundai Motor India Limited, "
+                         "4,24,24,890 equity shares have been subscribed today at Rs. 1960 /- per equity share.",
+              "attachments": [{"name": "letter.pdf", "url": "https://example/x"}]}
+    row = bse_notices.parse_anchor(notice)
+    assert row["company"] == "Hyundai Motor India Limited"
+    assert row["anchor_shares"] == 42424890.0
+    assert row["anchor_price"] == 1960.0
+    assert row["letter_url"] == "https://example/x"
+
+
+def test_lead_managers_keeps_and_inside_a_name():
+    text = ('The IPO Committee, in consultation with Kotak Mahindra Capital Company Limited, HSBC Securities '
+            'and Capital Markets (India) Private Limited, and Morgan Stanley India Company Private Limited '
+            '("Book Running Lead Managers"), has finalized allocation')
+    assert bse_notices.lead_managers(text) == [
+        "Kotak Mahindra Capital Company Limited",
+        "HSBC Securities and Capital Markets (India) Private Limited",
+        "Morgan Stanley India Company Private Limited"]
+
+
+def test_lead_managers_other_wordings():
+    assert bse_notices.lead_managers(
+        'in consultation with the Book Running Lead Managers, namely Axis Capital Limited and '
+        'ICICI Securities Limited (the "BRLMs")') == ["Axis Capital Limited", "ICICI Securities Limited"]
+    assert bse_notices.lead_managers('in consultation with Hem Securities Limited ("Book Running Lead Manager")') \
+        == ["Hem Securities Limited"]
+    assert bse_notices.lead_managers("allocation was finalised by the Board") == []
+
+
+def test_name_key():
+    assert bse_notices.name_key("Garuda Construction & Engineering Ltd.") == \
+        bse_notices.name_key("GARUDA CONSTRUCTION AND ENGINEERING LIMITED")
