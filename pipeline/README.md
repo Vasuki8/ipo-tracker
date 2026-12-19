@@ -1,0 +1,50 @@
+# Data pipeline (feasibility stage)
+
+Builds an IPO list and post-listing returns from files the exchanges publish openly.
+See `docs/data-test-findings.md` for what was tested and what was found.
+
+## Sources used
+
+| Module | Source | What it gives |
+|---|---|---|
+| `nse_bhavcopy.py` | `nsearchives.nseindia.com` daily price files | Every NSE-traded share, every day, back to at least 1995. On a company's first day, "previous close" = issue price. |
+| `nse_pr.py` | `nsearchives.nseindia.com` daily "PR" archive | Corporate actions (splits, bonuses, with ex-dates) and index closes. Only from January 2010. |
+| `bse_bhavcopy.py` | `www.bseindia.com/download/BhavCopy/Equity/` | Every BSE-traded share, every day. New listings show a previous close of 0 (no issue price). |
+| `checks.py` | NSE's `EQUITY_L.csv` / `SME_EQUITY_L.csv` | Today's listed companies with listing dates. Used to exclude older listings that look new, and for cross-checking. |
+
+Not used:
+- `www.nseindia.com` and `api.bseindia.com`: both refuse cloud servers (Akamai "Access Denied").
+- SEBI's filings list: refuses automated paging.
+- Chittorgarh: its robots.txt blocks AI agents.
+
+All requests are sequential, with a 0.5 s pause and an identifying user agent.
+
+## Run
+
+Requires Python 3.11+ and the packages in `requirements.txt`. Unit tests for the parsing rules: `python -m pytest tests`.
+
+```bash
+python -m pipeline.nse_bhavcopy fetch --start 2009-12-01 --end 2011-12-31
+```
+
+```bash
+python -m pipeline.nse_pr fetch --start 2009-12-01 --end 2011-12-31
+```
+
+```bash
+python -m pipeline.bse_bhavcopy fetch --start 2009-12-01 --end 2010-12-31
+```
+
+```bash
+python -m pipeline.listings --year 2010
+```
+
+```bash
+python -m pipeline.checks --year 2010
+```
+
+Downloads go to `data/raw/` (not committed). Results go to `data/work/`:
+
+- `nse_ipos_<year>.csv`: likely IPOs with issue price, listing-day prices, returns at +30/+90/+180/+365 days, and Nifty 50 / Nifty 500 returns over the same periods. A `note_` column marks a return that uses a stale last trade or spans a price gap no split or bonus explains
+- `nse_all_new_companies_<year>.csv`: every new company, with the reason it was or wasn't counted as an IPO
+- `nse_ipo_corporate_actions_<year>.csv`: splits and bonuses applied, with the observed price ratio as a check

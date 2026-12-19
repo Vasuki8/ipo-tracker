@@ -1,0 +1,6 @@
+# Raw downloads and derived data are rebuilt by the pipeline
+data/raw/
+data/work/
+__pycache__/
+*.pyc
+.venv/
