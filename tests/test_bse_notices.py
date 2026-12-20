@@ -179,3 +179,31 @@ def test_parse_listing_short_subject_and_non_equity():
     assert bse_notices.parse_listing(_listing(
         "Listing of Zero Coupon Zero Principal instrument of X", content.replace("INE0QUL01011", "INS0TYR12015"))) \
         is None
+
+
+GODREJ_2010 = (
+    "Trading Members of the Exchange are hereby informed that effective from Tuesday, January 5, 2010 the equity "
+    "shares of Godrej Properties Limited are listed and admitted to dealings on the Exchange in the list of B Group. "
+    "Name of the company Securities Market Lot Scrip Code Godrej Properties Limited 6,98,50,009 Equity shares of "
+    "Rs.10/- each fully paid-up. Distinctive numbers: (1 to 6,98,50,009) One Share 533150 Registered Office : "
+    "Godrej Bhavan, 4th Floor, 4A, Home Street , Fort, Mumbai 400 001 Abbreviated Name on BOLT System GODREJ PROP "
+    "Scrip ID on BOLT System GODREJPRP ISIN No. INE484J01019 Issue price: Rs. 490 Per share (Face Value of Rs. 10/- "
+    "and Premium of Rs. 480) Date of Allotment: December 23, 2009")
+
+
+def test_parse_listing_2010_layout():
+    # Godrej Properties, 30 Dec 2009: scrip code in a table row, group without quotes.
+    row = bse_notices.parse_listing(_listing("Listing of Equity Shares of Godrej Properties Limited", GODREJ_2010))
+    assert row == {
+        "company": "Godrej Properties Limited", "notice": "x", "listing_date": dt.date(2010, 1, 5), "group": "B",
+        "issue_price": 490.0, "shares": 69850009.0, "scrip_code": "533150", "isin": "INE484J01019",
+        "market_lot": None, "allotment_date": dt.date(2009, 12, 23)}
+
+
+def test_parse_listing_skips_other_listings_that_quote_an_issue_price():
+    for subject in ["Listing of new securities of Bajaj Electricals Limited",
+                    "Listing of Partly paid-up Equity Shares (Rights issue) of City Union Bank Limited",
+                    "Listing of New Equity Shares of ICICI Bank Ltd. (Scrip Code: 532174)",
+                    "Listing of Debt securities of ABK Consultants Private Limited",
+                    "Listing of Units of BHARAT HIGHWAYS INVIT"]:
+        assert bse_notices.parse_listing(_listing(subject, GODREJ_2010)) is None, subject

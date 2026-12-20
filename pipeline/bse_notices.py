@@ -142,7 +142,13 @@ def load_range(start: dt.date, end: dt.date, with_html: bool = False) -> list[di
 # ------------------------------------------------------------------ parsing
 
 # Usually "Listing of Equity Shares of X"; sometimes just "Listing of X" (Nexxus Petro, Oct 2024).
-_LISTING_SUBJECT = re.compile(r"^Listing of (?:Equity Shares of )?(.+?)\.?$", re.I)
+# Other listings also quote an issue price, so the short form must not name another kind
+# of security: "new securities" (QIPs, preferential, ESOPs), rights, debt, bonus shares,
+# or units of InvITs and REITs.
+_LISTING_SUBJECT = re.compile(
+    r"^Listing of (?:the\s+)?(?:Equity Shares of\s+|(?!new\b|partly\b|debt\b|bonus\b|units?\b|securit|\d)(?=\S))(.+?)\.?$",
+    re.I)
+_NOT_AN_IPO_SUBJECT = re.compile(r"Further Public Offer|rights issue|\bbonus\b|warrant|debenture|bonds?\b", re.I)
 _POSTPONED_SUBJECT = re.compile(r"^Postponement in Listing of (?:Equity Shares of )?(.+?)\.?$", re.I)
 _ANCHOR_SUBJECT = re.compile(r"\b(Public Issue|IPO|FPO) of (.+?)\s*[-–]+\s*Allocation to Anchor\b", re.I)
 # BSE's pages sometimes break words with a space ("Tues day", "202 4"), so a
@@ -172,29 +178,37 @@ def _date_after(label: str, text: str) -> dt.date | None:
 
 def parse_listing(notice: dict) -> dict | None:
     """Details from a listing notice for an IPO, or None for any other notice
-    (further public offers included)."""
+    (further public offers, rights issues and other listings included).
+
+    Reads both layouts: 2024's ("Issue Price for the current Public issue Rs. 99",
+    labelled fields) and 2010's ("Issue price: Rs. 490", scrip code and lot in a table)."""
     m = _LISTING_SUBJECT.match(notice["subject"])
     text = notice["content"]
-    price = _search(r"Issue Price for the current Public issue\s*:?\s*Rs\.?\s*([\d,]+(?:\.\d+)?)", text)
-    if not m or price is None or re.search(r"Further Public Offer", notice["subject"], re.I):
+    price = _search(r"Issue Price(?: for the current Public issue)?\s*:?\s*Rs\.?\s*([\d,]+(?:\.\d+)?)", text)
+    if not m or price is None or _NOT_AN_IPO_SUBJECT.search(notice["subject"]):
         return None
-    isin = _search(r"ISIN No\.?\s*(IN[A-Z0-9]{10})", text)
+    isin = _search(r"ISIN No\.?\s*:?\s*(IN[A-Z0-9]{10})", text)
     if isin and not isin.startswith("INE"):  # e.g. Social Stock Exchange instruments (INS...)
         return None
     # Some SME notices drop the "Market Lot" label and leave the number after the ISIN.
-    lot = (_search(r"Market Lot\s*([\d,]+)", text)
+    lot = (_search(r"Market Lot\s*:?\s*([\d,]+)", text)
            or _search(r"ISIN No\.?\s*IN[A-Z0-9]{10}\s*([\d,]+)\s*Issue Price", text))
+    # In 2010 the scrip code sits in a table row after the "Scrip Code" header.
+    scrip = (_search(r"Scrip Code\s*:?\s*(\d{6})", text)
+             or _search(r"Scrip Code\b.{0,400}?\b(5\d{5})\b", text))
+    shares = (_search(r"No\. of Securities\s*([\d,]+)", text)
+              or _search(r"\b(\d[\d,]{3,})\s*Equity shares of Rs", text))
     return {
         "company": m.group(1).strip(),
         "notice": notice["notice"],
-        "listing_date": _date_after(r"effective from\s+[A-Za-z ]+?day\s*,", text),
-        "group": _search(r"in the list of\s*'\s*([A-Z]+)\s*'", text),
+        "listing_date": _date_after(r"(?:effective from|with effect from)\s+[A-Za-z ]+?day\s*,", text),
+        "group": _search(r"in the list of\s*['‘’]?\s*([A-Z]{1,2})\s*['‘’]?\s*Group", text),
         "issue_price": _num(price),
-        "shares": _num(_search(r"No\. of Securities\s*([\d,]+)", text)),
-        "scrip_code": _search(r"Scrip Code\s*(\d{6})", text),
+        "shares": _num(shares),
+        "scrip_code": scrip,
         "isin": isin,
         "market_lot": _num(lot),
-        "allotment_date": _date_after(r"Date of Allotment in the public issue\s*:?", text),
+        "allotment_date": _date_after(r"Date of Allotment(?: in the public issue)?\s*:?", text),
     }
 
 
