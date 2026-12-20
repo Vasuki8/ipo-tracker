@@ -87,6 +87,10 @@ def run(year: int) -> pd.DataFrame:
     is_bse_only = ipos["listed_on"] == "BSE only"
     ipos.loc[is_bse_only, "first_bse_trade"] = ipos.loc[is_bse_only, "scrip_code"].map(first_bse["date"])
     ipos.loc[is_bse_only, "first_bse_open"] = ipos.loc[is_bse_only, "scrip_code"].map(first_bse["open"])
+    ipos["listing_postponed"] = ipos["isin"].map(ln["postponed"]).fillna(False).astype(bool)
+    # A BSE-only issue with a listing notice but no trade never listed (e.g. Trafiksol,
+    # whose listing BSE postponed). It is reported, not counted as an IPO.
+    ipos["never_traded"] = is_bse_only & ipos["first_bse_trade"].isna()
 
     session = requests.Session()
     session.headers["User-Agent"] = UA
@@ -104,6 +108,8 @@ def run(year: int) -> pd.DataFrame:
 
 
 def report(ipos: pd.DataFrame, new_bse: pd.DataFrame, listings: pd.DataFrame) -> None:
+    never = ipos[ipos["never_traded"]]
+    ipos = ipos[~ipos["never_traded"]]
     has_notice = ipos["notice_issue_price"].notna()
     has_anchor = ipos["anchor_shares"].notna()
     named = ipos["lead_managers"].fillna("").str.len().gt(0) & ~ipos["lead_managers"].fillna("").str.startswith("(")
@@ -126,6 +132,9 @@ def report(ipos: pd.DataFrame, new_bse: pd.DataFrame, listings: pd.DataFrame) ->
 
     bo = ipos[ipos["listed_on"] == "BSE only"]
     print(f"\nPublic issues listed on BSE only: {len(bo)} ({int((bo['board'] == 'SME').sum())} SME)")
+    if len(never):
+        print(f"  with a listing notice but no trade (not counted): {len(never)}; postponed by BSE: "
+              f"{int(never['listing_postponed'].sum())}; ISINs {', '.join(never['isin'])}")
     print(f"  first BSE trade on the notice's listing date: "
           f"{int((bo['first_bse_trade'] == bo['notice_listing_date']).sum())}")
     gain = bo["first_bse_open"] / bo["notice_issue_price"] - 1

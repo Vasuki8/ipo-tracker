@@ -127,7 +127,55 @@ def test_parse_anchor_subject_wordings():
     assert row["anchor_price"] == 452.0
     assert bse_notices.parse_anchor(
         _listing("FPO of VODAFONE IDEA LIMITED -Allocation to Anchor Investors", content)) is None
+    # Mamata Machinery, 18 Dec 2024: "E quity" split by a space.
+    assert bse_notices.parse_anchor(_listing(
+        "Public Issue of MAMATA MACHINERY LIMITED- Allocation to Anchor Investors",
+        "22,04,113 E quity Shares have been subscribed today at Rs. 243 /- per equity share."))["anchor_shares"] \
+        == 2204113.0
     # Northern Arc, 13 Sep 2024: the subject stops at "Anchor".
     assert bse_notices.parse_anchor(_listing(
         "Public Issue of Northern Arc Capital Limited - Allocation to Anchor", content))["company"] \
         == "Northern Arc Capital Limited"
+
+
+def test_lead_managers_named_after_the_brlm_label():
+    # SAI Life Sciences, Dec 2024: names follow "to the Offer, namely,", with a "formerly" note.
+    assert bse_notices.lead_managers(
+        "in consultation with the book running lead managers to the Offer, namely, Kotak Mahindra Capital "
+        "Company Limited, IIFL Capital Services Limited (Formerly known as IIFL Securities Limited), Jefferies "
+        "India Private Limited and Morgan Stanley India Company Private Limited (together, the “Book Running "
+        "Lead Managers”), has finalized allocation") == [
+        "Kotak Mahindra Capital Company Limited", "IIFL Capital Services Limited",
+        "Jefferies India Private Limited", "Morgan Stanley India Company Private Limited"]
+    # Kross, Sep 2024: one lead manager after the label, no closing label.
+    assert bse_notices.lead_managers(
+        "in consultation with the Book Running Lead Manager to the Offer, Equirus Capital Private Limited, "
+        "has finalized allocation") == ["Equirus Capital Private Limited"]
+
+
+def test_lead_managers_without_a_label():
+    # TBO Tek, May 2024.
+    assert bse_notices.lead_managers(
+        "in consultation with Axis Capital Limited, Goldman Sachs (India) Securities Private Limited and JM "
+        "Financial Limited, has finalized allocation") == [
+        "Axis Capital Limited", "Goldman Sachs (India) Securities Private Limited", "JM Financial Limited"]
+
+
+def test_lead_managers_generic_or_jumbled_text_gives_none():
+    assert bse_notices.lead_managers(
+        "in consultation with the Book Running Lead Managers to the Offer, has finalized allocation") == []
+    assert bse_notices.lead_managers(
+        'consultation ("Book Running Limited Markets Capital SBI and Limited Management Securities Limited, '
+        "has finalized allocation") == []
+
+
+def test_parse_listing_short_subject_and_non_equity():
+    content = ("effective from Friday, October 4, 2024 , Scrip Code 544265 ISIN No. INE0QUL01011 Market Lot 1200 "
+               "Issue Price for the current Public issue Rs. 105/- per share")
+    # Nexxus Petro, 3 Oct 2024: the subject leaves out "Equity Shares of".
+    assert bse_notices.parse_listing(_listing("Listing of Nexxus Petro Industries Limited", content))["isin"] \
+        == "INE0QUL01011"
+    # Social Stock Exchange instruments have an INS... ISIN and are not IPOs.
+    assert bse_notices.parse_listing(_listing(
+        "Listing of Zero Coupon Zero Principal instrument of X", content.replace("INE0QUL01011", "INS0TYR12015"))) \
+        is None

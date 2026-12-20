@@ -7,7 +7,7 @@ Run in December 2026 on the IPO classes of 2010 and 2024.
 
 The exchanges' daily price files (bhavcopy) give a complete, checkable list of NSE IPOs, each with its issue price, listing-day prices, and returns adjusted for splits and bonuses. Companies that later delisted are included. Both years matched published counts and every spot check.
 
-These files don't include issue size, lot size, subscription, anchor investors, lead managers or financials. A second test (see "Issue details: free sources tested") found free sources that allow access for most of these: BSE's notices for anchors, lead managers and BSE-only issue prices; lead managers' SEBI-format track records for issue size, subscription and post-IPO financials. Lot size history and subscription by investor category are still open.
+These files don't include issue size, lot size, subscription, anchor investors, lead managers or financials. A second test (see "Issue details: free sources tested") found free sources that allow access for most of these: BSE's notices for anchors and BSE-only issue prices; lead managers' SEBI-format track records for issue size, subscription and post-IPO financials. A full scan of 2024's BSE notices (see "BSE notice coverage, 2024") found a listing notice for every mainboard and BSE SME IPO, and an anchor notice for 89 of 90 mainboard IPOs. Lead manager names, lot size history and subscription by investor category are still open, as are issue details for SME IPOs listed only on NSE.
 
 ## Results
 
@@ -59,7 +59,7 @@ Code: `pipeline/`. To run it, see `pipeline/README.md`.
 | Issue size, lot size, subscription, anchors, lead managers | Needed for IPO pages, "similar past IPOs" and scorecards | Partly solved: see "Issue details: free sources tested" below |
 | `www.nseindia.com`, `api.bseindia.com` refuse cloud servers | No live subscription or IPO detail pages from the exchanges | Licensed feed, or ask NSE/BSE for data access. I wouldn't try to get past the block from another network: it's an explicit refusal |
 | SEBI filing list refuses automated paging | Only the newest 25 offer documents can be listed | Individual pages and PDFs do load: fine for new IPOs, not for history |
-| BSE-only IPOs have no issue price in BSE's price files (BSE shows previous close 0) | ~5 mainboard IPOs in 2010; ~66 BSE SME listings in 2024 (about a quarter of SME IPOs, not checked one by one) | BSE's listing notices give the issue price (tested on one BSE-only SME IPO) |
+| BSE-only IPOs have no issue price in BSE's price files (BSE shows previous close 0) | ~5 mainboard IPOs in 2010; 67 BSE SME IPOs in 2024 (27% of SME IPOs) | **Solved for 2024:** BSE's listing notices give the issue price for all 67. 2010 not checked |
 | Corporate actions only from January 2010 | Before 2010, splits would have to be inferred from ISIN changes and price drops | Start the site at 2010, or accept inferred adjustments for 2007–2009 |
 | Index closes are price-only | Returns vs. benchmark understate dividends | Check whether NSE's index files carry total-return series (not checked) |
 | Delistings | 1-year returns are fine, but 10-year returns need a rule for buyback vs. insolvency | Decide the rule; needs delisting price and date per company |
@@ -71,7 +71,7 @@ Second test, run on 19 Dec 2026 against the 2024 class. The question: which free
 
 | Source | Can we list it? | What it gives | 2024 coverage | How far back |
 |---|---|---|---|---|
-| **BSE notices** (`www.bseindia.com`, numbered by date, e.g. 20241014-51) | Yes: count up from -1 each day until the numbers run out (30–50 a day in 2010, 50–70 in 2024) | Listing notice: issue price, shares issued, ISIN, scrip code, allotment date, lock-ins, shareholding pattern; for SME also the lot size. Anchor notice: the company's allocation letter listing every anchor investor and the lead managers | Not measured. Spot checks: Garuda Construction (mainboard), Khyati Global (BSE-only SME), Hyundai's anchor allocation | Pages exist back to 2010, but SJVN's May 2010 listing notice wasn't among the 104 notices from 18–20 May 2010, so early years may have gaps |
+| **BSE notices** (`www.bseindia.com`, numbered by date, e.g. 20241014-51) | Yes: count up from -1 each day until the numbers run out (30–50 a day in 2010, 50–70 in 2024) | Listing notice: issue price, shares issued, ISIN, scrip code, allotment date, lock-ins, shareholding pattern; for SME also the lot size. Anchor notice: anchor shares and price, plus the company's allocation letter listing every anchor investor (lead managers named in only some letters) | **Measured:** listing notice for 90 of 90 mainboard and 67 of 67 BSE-only SME IPOs; anchor notice for 89 of 90 mainboard. None for the 178 SME IPOs listed only on NSE. See "BSE notice coverage, 2024" | Pages exist back to 2010, but SJVN's May 2010 listing notice wasn't among the 104 notices from 18–20 May 2010, so early years may have gaps |
 | **Lead managers' track records** (SEBI format, one PDF per issue; Kotak tested) | Per bank: Kotak has one page linking 231 PDFs | Issue size, subscription (times), institutional holding at allotment and each year-end, revenue and profit for 3 years after listing, use of proceeds and monitoring agency comments, prices at fixed points, peer valuation from the prospectus | Kotak: 14 of 90 mainboard. All 90 would take roughly 30–40 bank sites (my estimate, not counted), each with its own layout | Kotak still has Bajaj Corp (2010): issue size ₹297 cr, subscription 15.64×, price 660 (matches our data) |
 | **AIBI consolidated track record** (`www.aibi.org.in`, 48 lead managers) | Yes, one page per lead manager | Issue size, price, listing date, returns at 30/90/180 days | 9 of 90 mainboard, 1 of 178 SME | March 2021 to December 2025 only. **Not usable** |
 | **SEBI offer documents** (`www.sebi.gov.in`) | Only the newest 25 | Prospectus cover: issue size, lead managers, registrar, bid and anchor dates. Inside: price band, lot size, financials (not parsed) | Not measurable (can't list 2024) | Fine going forward if checked daily; not for history |
@@ -79,13 +79,41 @@ Second test, run on 19 Dec 2026 against the 2024 class. The question: which free
 
 Not checked: SME lead managers' sites, and whether NSE's date-of-listing circulars carry the lot size.
 
+### BSE notice coverage, 2024 (measured)
+Run on 20 Dec 2026. Every BSE notice from 15 Dec 2023 to 31 Dec 2024 was downloaded (383 days, 15,633 notices), then matched to the 2024 IPO list by ISIN. `pipeline/notice_coverage.py` produces the table.
+
+| 2024 IPOs | Count | Listing notice | Anchor notice | Lead managers named |
+|---|---|---|---|---|
+| Mainboard (NSE and BSE) | 90 | 90 | 89 | 24 |
+| SME on BSE only | 67 | 67 | 26 | 1 |
+| SME on NSE only | 178 | 0 | 0 | 0 |
+
+Checks:
+- **Mainboard:** issue price and listing date in the notice match the NSE price files for all 90. Anchor price equals the issue price for all 89 with an anchor notice. The one without is Saraswati Saree Depot; I haven't checked whether its IPO had an anchor book.
+- **BSE-only SME:** every SME share that first traded on BSE in 2024 (67) has a listing notice, and each first traded on the date the notice gives. Listing-day open vs. issue price: median +34%, range −17% to +90%. 26 of 67 have an anchor notice; many SME IPOs have no anchor book, but I haven't checked which.
+- **Listed on paper only:** Trafiksol ITS Technologies got a listing notice, then a "Postponement in Listing" notice, and never traded. It's reported separately, not counted.
+- **NSE-only SME:** no BSE notices, as expected. Their issue price comes from the NSE price files; every other issue detail has no free source yet.
+
+What the anchor letters give:
+
+| Anchor letters (115) | Mainboard | SME |
+|---|---|---|
+| Lead managers named | 24 | 1 |
+| Text, but lead managers not named ("in consultation with the Book Running Lead Managers") | 15 | 8 |
+| Scanned image, no text (OCR needed) | 50 | 17 |
+
+The 25 named sets all look right on a read-through, but names need normalising: one letter's text gives "lClCl Securities" for ICICI Securities, and IIFL appears under both its old and new names.
+
+Parser problems found and fixed along the way, each now a unit test: words split by a space on BSE's pages ("Tues day", "202 4", "E quity"), a missing "Market Lot" label, subjects worded "IPO of", "Allocation to Anchor" without "Investors", and "Listing of X" without "Equity Shares". Further public offers (Vodafone Idea) and Social Stock Exchange instruments are now skipped. Before these fixes, coverage looked lower than it was. A notice worded in a way not yet seen would still be counted as missing, so new years need the same review.
+
 ### What each field would come from
 
 | Field | Source | Gap |
 |---|---|---|
 | Issue price | NSE price files; BSE listing notices for BSE-only issues | None expected |
-| Anchor investors, lead managers | BSE anchor notices | IPOs with no anchor book (many SME); 2010 notices may be incomplete |
-| Lot size | BSE listing notice (SME only); SEBI prospectus (new mainboard IPOs) | Mainboard history and NSE-only SME history |
+| Anchor investors | BSE anchor notices (89 of 90 mainboard in 2024) | NSE-only SME IPOs; 58% of letters are scans needing OCR to list the investors; 2010 notices may be incomplete |
+| Lead managers | Some anchor letters (25 of 115 in 2024); lead managers' track records | **Mostly open.** Most letters say only "in consultation with the Book Running Lead Managers" |
+| Lot size | BSE listing notice (BSE SME only: it's the trading lot, which equals the IPO lot); SEBI prospectus (new mainboard IPOs) | Mainboard history (the notice's market lot is 1) and NSE-only SME history |
 | Issue size, overall subscription | Lead managers' track records | Coverage depends on how many bank sites we parse; SME largely open |
 | Subscription by investor category | Basis-of-allotment PDFs only | **Open.** No listable free source found |
 | Financials after listing | Lead managers' track records (3 years) | Same coverage limits as above |
@@ -93,22 +121,23 @@ Not checked: SME lead managers' sites, and whether NSE's date-of-listing circula
 ### Problems seen
 - **Hand-made documents:** Kotak's Hyundai record cites "minutes dated November 2, 2023" for an issue that closed in October 2024. Every field from these PDFs needs cross-checking against data we already hold (issue price, listing date).
 - **Some banks refuse automated access:** HDFC Bank's site answered 403. I didn't retry.
-- **Volume:** a full BSE notice backfill is about 16,000 page requests per year of history (roughly 70 hours at one request a second for 2010–2026), then about 65 a day.
+- **Volume (measured for 2024):** 15,633 notices took about 18,700 requests and 4½ hours at one request at a time, and 300 MB with the pages kept. 2010–2026 would be roughly 3 days of downloading and 4–5 GB; dropping the stored pages after parsing would cut most of that. After the backfill, about 65 requests a day.
 - **Terms of use:** I haven't read BSE's or the banks' terms. The documents are public by SEBI rule, but reusing them on a commercial site may still have conditions.
 
 ### Verdict
-Free sources can cover issue price, anchors, lead managers and BSE-only SME issues fairly completely. Issue size, overall subscription and post-IPO financials are achievable for mainboard IPOs at the cost of one parser per bank. Lot size history and category-wise subscription stay open. Those are the two fields applicants care about most, so the live IPO pages would still need either a feed or our own daily collection from new prospectuses going forward.
+Free sources cover issue price, anchor allocations and BSE-only SME issues completely for 2024. Lead managers are only partly covered. Issue size, overall subscription and post-IPO financials are achievable for mainboard IPOs at the cost of one parser per bank. Lot size history and category-wise subscription stay open. Those are the two fields applicants care about most, so the live IPO pages would still need either a feed or our own daily collection from new prospectuses going forward.
 
 ## Cost of the full history
 Estimated from this test: roughly 100 KB (NSE), 250 KB (BSE) and 380 KB (NSE corporate actions) per trading day. 2010–2026 comes to about 3.5 GB and about 4 hours of polite downloading. Processing took under a minute per year.
 
 ## Decisions for you
 1. **Issue details:** free sources cover most fields for mainboard IPOs but leave category-wise subscription and lot size history open. Either accept those gaps (collect them ourselves from new IPOs going forward) or price a licensed feed for them.
-2. **BSE-only SME IPOs:** now coverable from BSE listing notices. Include them?
+2. **BSE-only SME IPOs:** fully covered for 2024 by BSE listing notices (67 of 67). Include them? I'd say yes: leaving them out drops 27% of SME IPOs.
 3. **Start year:** 2010 is clean. 2007–2009 needs inferred split adjustments.
+4. **Lead managers:** anchor letters name them for only 25 of 115 IPOs. Options: parse lead managers' track records bank by bank, OCR the 67 scanned letters (they'd still often not name them), or a licensed feed.
 
 ## Suggested next steps
 1. Run every year from 2010 to 2026 and add 3-, 5- and 10-year horizons and returns to date.
-2. Backfill BSE notices for 2024 and measure how many IPOs get a listing notice and an anchor notice. Then check 2010–2012 for gaps.
+2. ~~Backfill BSE notices for 2024 and measure coverage~~ (done: see "BSE notice coverage, 2024"). Next, scan 2010 the same way to see how far back the notices are complete (SJVN's 2010 notice wasn't found in a short sample).
 3. Add the 10 busiest lead managers' sites and measure how much of mainboard issue size and subscription they cover.
 4. Settle the benchmark (size-matched, total-return) and the delisting rule.

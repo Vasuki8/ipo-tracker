@@ -141,7 +141,9 @@ def load_range(start: dt.date, end: dt.date, with_html: bool = False) -> list[di
 
 # ------------------------------------------------------------------ parsing
 
-_LISTING_SUBJECT = re.compile(r"^Listing of Equity Shares of (.+?)\.?$", re.I)
+# Usually "Listing of Equity Shares of X"; sometimes just "Listing of X" (Nexxus Petro, Oct 2024).
+_LISTING_SUBJECT = re.compile(r"^Listing of (?:Equity Shares of )?(.+?)\.?$", re.I)
+_POSTPONED_SUBJECT = re.compile(r"^Postponement in Listing of (?:Equity Shares of )?(.+?)\.?$", re.I)
 _ANCHOR_SUBJECT = re.compile(r"\b(Public Issue|IPO|FPO) of (.+?)\s*[-–]+\s*Allocation to Anchor\b", re.I)
 # BSE's pages sometimes break words with a space ("Tues day", "202 4"), so a
 # date allows spaces inside the weekday, the month and the year.
@@ -176,6 +178,9 @@ def parse_listing(notice: dict) -> dict | None:
     price = _search(r"Issue Price for the current Public issue\s*:?\s*Rs\.?\s*([\d,]+(?:\.\d+)?)", text)
     if not m or price is None or re.search(r"Further Public Offer", notice["subject"], re.I):
         return None
+    isin = _search(r"ISIN No\.?\s*(IN[A-Z0-9]{10})", text)
+    if isin and not isin.startswith("INE"):  # e.g. Social Stock Exchange instruments (INS...)
+        return None
     # Some SME notices drop the "Market Lot" label and leave the number after the ISIN.
     lot = (_search(r"Market Lot\s*([\d,]+)", text)
            or _search(r"ISIN No\.?\s*IN[A-Z0-9]{10}\s*([\d,]+)\s*Issue Price", text))
@@ -187,7 +192,7 @@ def parse_listing(notice: dict) -> dict | None:
         "issue_price": _num(price),
         "shares": _num(_search(r"No\. of Securities\s*([\d,]+)", text)),
         "scrip_code": _search(r"Scrip Code\s*(\d{6})", text),
-        "isin": _search(r"ISIN No\.?\s*(IN[A-Z0-9]{10})", text),
+        "isin": isin,
         "market_lot": _num(lot),
         "allotment_date": _date_after(r"Date of Allotment in the public issue\s*:?", text),
     }
@@ -202,19 +207,22 @@ def parse_anchor(notice: dict) -> dict | None:
     return {
         "company": m.group(2).strip(),
         "notice": notice["notice"],
-        "anchor_shares": _num(_search(r"([\d,]+)\s*equity shares have been subscribed", text)),
+        "anchor_shares": _num(_search(r"([\d,]+)\s*e\s?quity\s+shares\s+have\s+been\s+subscribed", text)),
         "anchor_price": _num(_search(r"subscribed[^.]*?at\s*Rs\.?\s*([\d,]+(?:\.\d+)?)", text)),
         "letter_url": next((a["url"] for a in notice["attachments"]), None),
     }
 
 
 def ipo_notices(start: dt.date, end: dt.date) -> tuple["pd.DataFrame", "pd.DataFrame"]:
-    """Parsed listing notices (public issues only) and anchor notices in a date range."""
+    """Parsed listing notices (IPOs only) and anchor notices in a date range. A listing
+    is marked postponed if BSE later announced a postponement for the same company."""
     import pandas as pd
-    listings, anchors = [], []
+    listings, anchors, postponed = [], [], set()
     for notice in load_range(start, end):
         if (row := parse_listing(notice)) is not None:
             listings.append(row)
+        if (m := _POSTPONED_SUBJECT.match(notice["subject"])) is not None:
+            postponed.add(name_key(m.group(1)))
         if (row := parse_anchor(notice)) is not None:
             row["notice_day"] = notice["day"]
             anchors.append(row)
@@ -222,6 +230,7 @@ def ipo_notices(start: dt.date, end: dt.date) -> tuple["pd.DataFrame", "pd.DataF
     anchors = pd.DataFrame(anchors).drop_duplicates("notice")
     for df in (listings, anchors):
         df["key"] = df["company"].map(name_key)
+    listings["postponed"] = listings["key"].isin(postponed)
     return listings, anchors
 
 
@@ -246,21 +255,36 @@ def fetch_attachment(url: str, session: requests.Session) -> Path:
     return target
 
 
-_LEAD_MANAGERS = re.compile(
-    r"in consultation with\s+(?:the\s+)?(?:book running lead managers?,?\s*(?:namely\s*)?)?(.+?)\s*"
-    r"\(\s*(?:the\s+|collectively\s+)?[\"“”'‘’]*\s*(?:book running lead managers?|brlms?|lead managers?)\b",
-    re.I | re.S)
+_BRLM = r"(?:book running lead managers?|brlms?|lead managers?)"
+_LEAD_MANAGER_PATTERNS = [
+    # "in consultation with the BRLMs to the Offer, namely A, B and C, has finalized"
+    re.compile(r"in consultation (?:with\s+)?(?:the\s+)?" + _BRLM + r"(?:\s+to the (?:offer|issue))?\s*,\s*"
+               r"(?:i\.e\.,?|namely,?)?\s*(.{1,500}?),?\s+(?:has|have|had)\s+finali[sz]ed", re.I),
+    # "in consultation with A, B and C ("Book Running Lead Managers")"
+    re.compile(r"in consultation (?:with\s+)?(?:the\s+)?(?:" + _BRLM + r",?\s*(?:namely\s*)?)?(.{1,500}?)\s*"
+               r"\(\s*(?:the|(?:together|collectively),?(?:\s*the)?)?[^A-Za-z]*" + _BRLM + r"\b", re.I),
+    # "in consultation with A, B and C, has finalized"
+    re.compile(r"in consultation (?:with\s+)?(.{1,500}?),?\s+(?:has|have|had)\s+finali[sz]ed", re.I),
+]
 _COMPANY = re.compile(r"(?:^|,|\band\b)\s*(?:and\s+)?(.+?\b(?:limited|ltd\.?|llp))(?=\s*(?:,|\band\b|$))", re.I)
 
 
 def lead_managers(letter_text: str) -> list[str]:
-    """Lead managers named in a company's anchor allocation letter, if it names them
-    the usual way ("in consultation with A, B and C ("Book Running Lead Managers")")."""
+    """Lead managers named in a company's anchor allocation letter. Many letters
+    only say "in consultation with the Book Running Lead Managers", which gives []."""
     text = re.sub(r"\s+", " ", letter_text)
-    m = _LEAD_MANAGERS.search(text)
-    if not m:
-        return []
-    return [name.strip(" ,") for name in _COMPANY.findall(m.group(1))]
+    for pattern in _LEAD_MANAGER_PATTERNS:
+        m = pattern.search(text)
+        if m:
+            names = re.sub(r"\(+\s*(?:formerly|earlier)[^)]*\)+", "", m.group(1), flags=re.I)
+            names = re.split(r"\s*\(\s*(?:together|collectively|the)\b", names, flags=re.I)[0]
+            found = [name.strip(" ,") for name in _COMPANY.findall(names)]
+            # Text pulled from two-column scans comes out jumbled; a name that starts
+            # with punctuation or holds quotes is not a real name.
+            found = [n for n in found if re.match(r"[A-Za-z0-9]", n) and not re.search(r"[\"“”]", n)]
+            if found:
+                return found
+    return []
 
 
 def main(argv: list[str] | None = None) -> None:
