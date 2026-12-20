@@ -146,14 +146,17 @@ def load_range(start: dt.date, end: dt.date, with_html: bool = False) -> list[di
 # of security: "new securities" (QIPs, preferential, ESOPs), rights, debt, bonus shares,
 # or units of InvITs and REITs.
 _LISTING_SUBJECT = re.compile(
-    r"^Listing of (?:the\s+)?(?:Equity Shares of\s+|(?!new\b|partly\b|debt\b|bonus\b|units?\b|securit|\d)(?=\S))(.+?)\.?$",
+    r"^\W*Listing of (?:the\s+)?(?:Equity Shares of\s+|(?!new\b|partly\b|debt\b|bonus\b|units?\b|securit|\d)(?=\S))(.+?)\.?$",
     re.I)
-_NOT_AN_IPO_SUBJECT = re.compile(r"Further Public Offer|rights issue|\bbonus\b|warrant|debenture|bonds?\b", re.I)
+_NOT_AN_IPO_SUBJECT = re.compile(
+    r"Further Public Offer|rights issue|\bbonus\b|warrant|debenture|bonds?\b|Depository Receipts", re.I)
 _POSTPONED_SUBJECT = re.compile(r"^Postponement in Listing of (?:Equity Shares of )?(.+?)\.?$", re.I)
 _ANCHOR_SUBJECT = re.compile(r"\b(Public Issue|IPO|FPO) of (.+?)\s*[-–]+\s*Allocation to Anchor\b", re.I)
 # BSE's pages sometimes break words with a space ("Tues day", "202 4"), so a
 # date allows spaces inside the weekday, the month and the year.
-_DATE = r"([A-Za-z][A-Za-z ]*?)\s+(\d{1,2})\s*,\s*(\d[\d ]{2,4}?\d)\b"
+# 2010 notices also write "May 21 st 2010" and leave out commas.
+_DATE = r"([A-Za-z][A-Za-z ]*?)\s+(\d{1,2})\s*(?:st|nd|rd|th)?\s*,?\s*(\d[\d ]{2,4}?\d)\b"
+_DATE_DAY_FIRST = r"(\d{1,2})\s*(?:st|nd|rd|th)?\s+([A-Za-z]+)\s*,?\s*(\d[\d ]{2,4}?\d)\b"
 
 
 def _num(text: str | None) -> float | None:
@@ -166,14 +169,18 @@ def _search(pattern: str, text: str) -> str | None:
 
 
 def _date_after(label: str, text: str) -> dt.date | None:
-    m = re.search(label + r"\s*" + _DATE, text, re.I)
-    if not m:
-        return None
-    month, day, year = (g.replace(" ", "") for g in m.groups())
-    try:
-        return dt.datetime.strptime(f"{month} {day} {year}", "%B %d %Y").date()
-    except ValueError:
-        return None
+    """The date right after a label, written month first ("January 5, 2010") or,
+    in some 2010 notices, day first ("25 th August, 2010")."""
+    for pattern, order in ((_DATE, (0, 1, 2)), (_DATE_DAY_FIRST, (1, 0, 2))):
+        m = re.search(label + r"\s*" + pattern, text, re.I)
+        if not m:
+            continue
+        month, day, year = (m.group(i + 1).replace(" ", "") for i in order)
+        try:
+            return dt.datetime.strptime(f"{month} {day} {year}", "%B %d %Y").date()
+        except ValueError:
+            return None
+    return None
 
 
 def parse_listing(notice: dict) -> dict | None:
@@ -184,10 +191,15 @@ def parse_listing(notice: dict) -> dict | None:
     labelled fields) and 2010's ("Issue price: Rs. 490", scrip code and lot in a table)."""
     m = _LISTING_SUBJECT.match(notice["subject"])
     text = notice["content"]
-    price = _search(r"Issue Price(?: for the current Public issue)?\s*:?\s*Rs\.?\s*([\d,]+(?:\.\d+)?)", text)
+    # SKS Microfinance (2010) priced by category: "Issue Price: QIB & NII category : Rs. 985/-";
+    # the first price given is taken.
+    price = _search(r"Issue Price(?: for the current Public issue)?\s*:?\s*(?:[A-Za-z&,/ ]{1,40}:\s*)?"
+                    r"Rs\.?\s*([\d,]+(?:\.\d+)?)", text)
     if not m or price is None or _NOT_AN_IPO_SUBJECT.search(notice["subject"]):
         return None
-    isin = _search(r"ISIN No\.?\s*:?\s*(IN[A-Z0-9]{10})", text)
+    isin = _search(r"ISIN No\.?\s*:?\s*((?:[A-Z0-9]\s?){12})", text)  # "I NE509K01011" happens
+    isin = isin.replace(" ", "") if isin else None
+    isin = isin if isin and isin.startswith("IN") else None
     if isin and not isin.startswith("INE"):  # e.g. Social Stock Exchange instruments (INS...)
         return None
     # Some SME notices drop the "Market Lot" label and leave the number after the ISIN.
@@ -197,11 +209,11 @@ def parse_listing(notice: dict) -> dict | None:
     scrip = (_search(r"Scrip Code\s*:?\s*(\d{6})", text)
              or _search(r"Scrip Code\b.{0,400}?\b(5\d{5})\b", text))
     shares = (_search(r"No\. of Securities\s*([\d,]+)", text)
-              or _search(r"\b(\d[\d,]{3,})\s*Equity shares of Rs", text))
+              or _search(r"\b(\d[\d,]{3,})\s*Equity\s*shares of Rs", text))
     return {
         "company": m.group(1).strip(),
         "notice": notice["notice"],
-        "listing_date": _date_after(r"(?:effective from|with effect from)\s+[A-Za-z ]+?day\s*,", text),
+        "listing_date": _date_after(r"(?:effective from|with effect from)\s+[A-Za-z ]+?day\s*,?", text),
         "group": _search(r"in the list of\s*['‘’]?\s*([A-Z]{1,2})\s*['‘’]?\s*Group", text),
         "issue_price": _num(price),
         "shares": _num(shares),

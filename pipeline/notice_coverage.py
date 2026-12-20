@@ -58,36 +58,41 @@ def run(year: int) -> pd.DataFrame:
     listings = listings[pd.to_datetime(listings["listing_date"]).dt.year == year]
     anchors["isin"] = match_anchors(anchors, listings)
     anchors = anchors.dropna(subset=["isin"]).drop_duplicates("isin")
+    # Notices are matched on the issuer part of the ISIN (first 7 characters): our IPO
+    # list keeps a company's latest ISIN, which changes after a split (Bajaj Corp, 2010).
+    listings["issuer"] = listings["isin"].str[:7]
+    anchors["issuer"] = anchors["isin"].str[:7]
 
     ours = pd.read_csv(WORK_DIR / f"nse_ipos_{year}.csv", parse_dates=["listing_date"])
-    ours = ours[ours["likely_ipo"] & ~ours["needs_review"]]
+    ours = ours[ours["likely_ipo"] & ~ours["needs_review"]].assign(issuer=lambda d: d["isin"].str[:7])
     new_bse = bse_new_listings(year)
 
     # One row per IPO: NSE IPOs, plus public issues listed on BSE only.
-    nse = ours[["isin", "symbol", "board", "listing_date", "issue_price"]].assign(listed_on="NSE+BSE or NSE")
-    bse_only = listings[~listings["isin"].isin(set(ours["isin"]))].copy()
+    nse = ours[["isin", "issuer", "symbol", "board", "listing_date", "issue_price"]].assign(listed_on="NSE+BSE or NSE")
+    bse_only = listings[~listings["issuer"].isin(set(ours["issuer"]))].copy()
     bse_only = pd.DataFrame({
-        "isin": bse_only["isin"], "symbol": bse_only["scrip_code"],
+        "isin": bse_only["isin"], "issuer": bse_only["issuer"], "symbol": bse_only["scrip_code"],
         "board": bse_only["group"].isin(bse_bhavcopy.SME_GROUPS).map({True: "SME", False: "Mainboard"}),
         "listing_date": pd.to_datetime(bse_only["listing_date"]), "issue_price": None, "listed_on": "BSE only"})
     ipos = pd.concat([nse, bse_only], ignore_index=True)
 
-    ln = listings.drop_duplicates("isin").set_index("isin")
-    ipos["notice_issue_price"] = ipos["isin"].map(ln["issue_price"])
-    ipos["notice_listing_date"] = pd.to_datetime(ipos["isin"].map(ln["listing_date"]))
-    ipos["market_lot"] = ipos["isin"].map(ln["market_lot"])
-    ipos["scrip_code"] = ipos["isin"].map(ln["scrip_code"])
-    an = anchors.set_index("isin")
-    ipos["anchor_shares"] = ipos["isin"].map(an["anchor_shares"])
-    ipos["anchor_price"] = ipos["isin"].map(an["anchor_price"])
-    ipos["anchor_notice"] = ipos["isin"].map(an["notice"])
+    ln = listings.drop_duplicates("issuer").set_index("issuer")
+    ipos["notice_isin"] = ipos["issuer"].map(ln["isin"])
+    ipos["notice_issue_price"] = ipos["issuer"].map(ln["issue_price"])
+    ipos["notice_listing_date"] = pd.to_datetime(ipos["issuer"].map(ln["listing_date"]))
+    ipos["market_lot"] = ipos["issuer"].map(ln["market_lot"])
+    ipos["scrip_code"] = ipos["issuer"].map(ln["scrip_code"])
+    an = anchors.drop_duplicates("issuer").set_index("issuer")
+    ipos["anchor_shares"] = ipos["issuer"].map(an["anchor_shares"])
+    ipos["anchor_price"] = ipos["issuer"].map(an["anchor_price"])
+    ipos["anchor_notice"] = ipos["issuer"].map(an["notice"])
 
     # BSE-only issues: check the notice against BSE's own price file.
     first_bse = new_bse.set_index("symbol")
     is_bse_only = ipos["listed_on"] == "BSE only"
     ipos.loc[is_bse_only, "first_bse_trade"] = ipos.loc[is_bse_only, "scrip_code"].map(first_bse["date"])
     ipos.loc[is_bse_only, "first_bse_open"] = ipos.loc[is_bse_only, "scrip_code"].map(first_bse["open"])
-    ipos["listing_postponed"] = ipos["isin"].map(ln["postponed"]).fillna(False).astype(bool)
+    ipos["listing_postponed"] = ipos["issuer"].map(ln["postponed"]).fillna(False).astype(bool)
     # A BSE-only issue with a listing notice but no trade never listed (e.g. Trafiksol,
     # whose listing BSE postponed). It is reported, not counted as an IPO.
     ipos["never_traded"] = is_bse_only & ipos["first_bse_trade"].isna()
@@ -95,11 +100,11 @@ def run(year: int) -> pd.DataFrame:
     session = requests.Session()
     session.headers["User-Agent"] = UA
     managers = {}
-    for isin, url in an["letter_url"].dropna().items():
-        if isin in set(ipos["isin"]):
+    for issuer, url in an["letter_url"].dropna().items():
+        if issuer in set(ipos["issuer"]):
             text = letter_text(url, session)
-            managers[isin] = "; ".join(bse_notices.lead_managers(text)) if text else "(no text in letter)"
-    ipos["lead_managers"] = ipos["isin"].map(managers)
+            managers[issuer] = "; ".join(bse_notices.lead_managers(text)) if text else "(no text in letter)"
+    ipos["lead_managers"] = ipos["issuer"].map(managers)
 
     WORK_DIR.mkdir(parents=True, exist_ok=True)
     ipos.to_csv(WORK_DIR / f"bse_notice_coverage_{year}.csv", index=False)

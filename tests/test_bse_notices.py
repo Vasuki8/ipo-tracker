@@ -207,3 +207,36 @@ def test_parse_listing_skips_other_listings_that_quote_an_issue_price():
                     "Listing of Debt securities of ABK Consultants Private Limited",
                     "Listing of Units of BHARAT HIGHWAYS INVIT"]:
         assert bse_notices.parse_listing(_listing(subject, GODREJ_2010)) is None, subject
+
+
+def test_parse_listing_2010_date_and_price_variants():
+    base = ("Scrip Code 533228 ISIN No. INE180K01011 Issue price: Rs. 110 Per share "
+            "Date of Allotment in the public issue: 20 th August 2010 1. Trading Members")
+    cases = {
+        "effective from Friday, May 21 st 2010; the equity shares": dt.date(2010, 5, 21),    # Jaypee Infratech
+        "effective from Wednesday July 21 st 2010, the equity shares": dt.date(2010, 7, 21),  # HMVL
+        "effective from Wednesday 25 th August, 2010, the equity shares": dt.date(2010, 8, 25),  # Prakash Steelage
+        "effective from Thursday 09 th September 2010, the equity shares": dt.date(2010, 9, 9),  # Gujarat Pipavav
+    }
+    for text, expected in cases.items():
+        row = bse_notices.parse_listing(_listing("Listing of Equity Shares of X Limited", text + " " + base))
+        assert row["listing_date"] == expected, text
+        assert row["allotment_date"] == dt.date(2010, 8, 20)
+
+
+def test_parse_listing_2010_category_price_heading_and_spaced_isin():
+    # SKS Microfinance, Aug 2010: different prices by investor category; the first is taken.
+    row = bse_notices.parse_listing(_listing(
+        "Listing of Equity Shares of SKS Microfinance Limited",
+        "ISIN No. INE180K01011 Issue Price: QIB & NII category : Rs. 985/- per share. Retail category : Rs. 935/-"))
+    assert row["issue_price"] == 985.0
+    # Technofab, Jul 2010: the subject starts with ":" and the ISIN has a space in it.
+    row = bse_notices.parse_listing(_listing(
+        ": Listing of Equity Shares of Technofab Engineering Limited",
+        "ISIN No. I NE509K01011 Issue price: Rs. 240 Per share"))
+    assert row["company"] == "Technofab Engineering Limited"
+    assert row["isin"] == "INE509K01011"
+    # Standard Chartered's Indian Depository Receipts (Jun 2010) are not an IPO.
+    assert bse_notices.parse_listing(_listing(
+        "Listing of Indian Depository Receipts (IDRs) of Standard Chartered PLC",
+        "ISIN No. INE028L21018 Issue price: Rs. 104")) is None
