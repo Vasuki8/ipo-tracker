@@ -240,3 +240,31 @@ def test_parse_listing_2010_category_price_heading_and_spaced_isin():
     assert bse_notices.parse_listing(_listing(
         "Listing of Indian Depository Receipts (IDRs) of Standard Chartered PLC",
         "ISIN No. INE028L21018 Issue price: Rs. 104")) is None
+
+
+def test_parse_listing_2011_category_prices_trading_notice_and_unit_lot():
+    # L&T Finance Holdings, Aug 2011: categories, then " - Rs."; the first price is taken.
+    row = bse_notices.parse_listing(_listing(
+        "Listing of Equity Shares of L&T Finance Holdings Limited",
+        "ISIN No. INE498L01015 Issue Price: QIB, HNI, Retail & L&T Shareholders - Rs. 52/- "
+        "Anchor Investors – Rs. 56/- Employees – Rs. 50/- Date of Allotment in the public issue: August 06, 2011 "
+        "Trades effected in this scrip will be in unit market lot (i.e. one share)."))
+    assert row["issue_price"] == 52.0
+    assert row["market_lot"] == 1.0
+    # Tree House, Aug 2011: categories run straight into "Rs.".
+    row = bse_notices.parse_listing(_listing(
+        "Listing of Equity Shares of Tree House Education & Accessories Limited",
+        "ISIN No. INE040M01013 Issue Price: QIB, HNI, Anchor Rs.135/- Retail Shareholders - Rs.129/-"))
+    assert row["issue_price"] == 135.0
+    # Vaswani Industries, Oct 2011: held up by a SAT order, priced only in the later trading notice.
+    row = bse_notices.parse_listing(_listing(
+        "Trading of Equity Shares of Vaswani Industries Limited",
+        "I) Equity Shares – Initial Public Offer The under mentioned new securities of Vaswani Industries "
+        "Limited (Scrip Code: 533576) are permitted to trade with effect from Monday, October 24, 2011 in Group B. "
+        "ISIN No. INE590L01019 Issue Price: Rs. 49/- per share"))
+    assert (row["company"], row["issue_price"], row["listing_date"]) == (
+        "Vaswani Industries Limited", 49.0, dt.date(2011, 10, 24))
+    # Exchange-traded fund units quote a price too, but are not an IPO.
+    assert bse_notices.parse_listing(_listing(
+        "Listing of additional units of IDBI Mutual Fund – IDBI Gold ETF (IDBIGOLD) (Scrip Code: 533719)",
+        "Issue Price: Rs. 2901.5624")) is None

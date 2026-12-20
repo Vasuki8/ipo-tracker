@@ -142,14 +142,17 @@ def load_range(start: dt.date, end: dt.date, with_html: bool = False) -> list[di
 # ------------------------------------------------------------------ parsing
 
 # Usually "Listing of Equity Shares of X"; sometimes just "Listing of X" (Nexxus Petro, Oct 2024).
+# When a listing was held up, the price can come only in a later "Trading of Equity Shares of X"
+# notice (Vaswani Industries, 2011, after a SAT order).
 # Other listings also quote an issue price, so the short form must not name another kind
 # of security: "new securities" (QIPs, preferential, ESOPs), rights, debt, bonus shares,
 # or units of InvITs and REITs.
 _LISTING_SUBJECT = re.compile(
-    r"^\W*Listing of (?:the\s+)?(?:Equity Shares of\s+|(?!new\b|partly\b|debt\b|bonus\b|units?\b|securit|\d)(?=\S))(.+?)\.?$",
+    r"^\W*(?:Listing of (?:the\s+)?|Trading of (?=Equity Shares of))(?:Equity Shares of\s+|(?!new\b|partly\b|debt\b|bonus\b|units?\b|securit|\d)(?=\S))(.+?)\.?$",
     re.I)
 _NOT_AN_IPO_SUBJECT = re.compile(
-    r"Further Public Offer|rights issue|\bbonus\b|warrant|debenture|bonds?\b|Depository Receipts", re.I)
+    r"Further Public Offer|rights issue|\bbonus\b|warrant|debenture|bonds?\b|Depository Receipts"
+    r"|\bunits\b|\bETF\b", re.I)  # "Listing of additional units of IDBI Gold ETF" (2011)
 _POSTPONED_SUBJECT = re.compile(r"^Postponement in Listing of (?:Equity Shares of )?(.+?)\.?$", re.I)
 _ANCHOR_SUBJECT = re.compile(r"\b(Public Issue|IPO|FPO) of (.+?)\s*[-–]+\s*Allocation to Anchor\b", re.I)
 # BSE's pages sometimes break words with a space ("Tues day", "202 4"), so a
@@ -191,9 +194,11 @@ def parse_listing(notice: dict) -> dict | None:
     labelled fields) and 2010's ("Issue price: Rs. 490", scrip code and lot in a table)."""
     m = _LISTING_SUBJECT.match(notice["subject"])
     text = notice["content"]
-    # SKS Microfinance (2010) priced by category: "Issue Price: QIB & NII category : Rs. 985/-";
-    # the first price given is taken.
-    price = _search(r"Issue Price(?: for the current Public issue)?\s*:?\s*(?:[A-Za-z&,/ ]{1,40}:\s*)?"
+    # Some issues are priced by investor category, and the first price given is taken:
+    # "Issue Price: QIB & NII category : Rs. 985/-" (SKS Microfinance, 2010),
+    # "Issue Price: QIB, HNI, Retail & L&T Shareholders - Rs. 52/-" (L&T Finance Holdings, 2011),
+    # "Issue Price: QIB, HNI, Anchor Rs.135/- Retail Shareholders - Rs.129/-" (Tree House, 2011).
+    price = _search(r"Issue Price(?: for the current Public issue)?\s*:?\s*(?:[A-Za-z&,/ ]{1,60}?\s*[-:–]?\s*)?"
                     r"Rs\.?\s*([\d,]+(?:\.\d+)?)", text)
     if not m or price is None or _NOT_AN_IPO_SUBJECT.search(notice["subject"]):
         return None
@@ -205,6 +210,9 @@ def parse_listing(notice: dict) -> dict | None:
     # Some SME notices drop the "Market Lot" label and leave the number after the ISIN.
     lot = (_search(r"Market Lot\s*:?\s*([\d,]+)", text)
            or _search(r"ISIN No\.?\s*IN[A-Z0-9]{10}\s*([\d,]+)\s*Issue Price", text))
+    # Until SME platforms brought large lots, notices said trades are "in unit market lot (i.e. one share)".
+    if lot is None and re.search(r"\bunit market lot\b", text, re.I):
+        lot = "1"
     # In 2010 the scrip code sits in a table row after the "Scrip Code" header.
     scrip = (_search(r"Scrip Code\s*:?\s*(\d{6})", text)
              or _search(r"Scrip Code\b.{0,400}?\b(5\d{5})\b", text))

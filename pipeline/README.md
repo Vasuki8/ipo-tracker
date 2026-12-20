@@ -53,6 +53,7 @@ python -m pipeline.bse_notices fetch --start 2023-12-15 --end 2024-12-31
 
 ```bash
 python -m pipeline.notice_coverage --year 2024
+# --no-letters skips downloading anchor letters, e.g. while a notice download is running
 ```
 
 Downloads go to `data/raw/` (not committed). Results go to `data/work/`:
@@ -61,3 +62,4 @@ Downloads go to `data/raw/` (not committed). Results go to `data/work/`:
 - `nse_all_new_companies_<year>.csv`: every new company, with the reason it was or wasn't counted as an IPO
 - `nse_ipo_corporate_actions_<year>.csv`: splits and bonuses applied, with the observed price ratio as a check
 - `bse_notice_coverage_<year>.csv`: one row per IPO (NSE IPOs plus BSE-only issues) with the notices' issue price, listing date, lot size, anchor shares and price, and lead managers where the letter names them
+- `bse_other_new_listings_<year>.csv`: every share that first traded on BSE in the year without an IPO listing notice, labelled by the notice that explains it (demerger, rights, relisting and so on). Rows labelled "no notice", "other" or "mentions a public issue" need a look by hand

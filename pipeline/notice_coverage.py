@@ -35,6 +35,58 @@ def bse_new_listings(year: int) -> pd.DataFrame:
     return new.assign(sme=new["series"].isin(bse_bhavcopy.SME_GROUPS))
 
 
+_OTHER_LISTING_KINDS = [  # checked in order against the listing notice that names the scrip code
+    ("scheme of arrangement or demerger", r"schema\.asp|scheme of arrangement|demerg|amalgamat"),
+    ("rights entitlement", r"rights entitlement|letters? of rights"),
+    ("bonus shares", r"\bbonus\b"),
+    ("partly paid shares", r"partly paid"),
+    ("fund units", r"\bETF\b|mutual fund|\bunits\b"),
+    ("permitted or direct listing", r"IndoNext|permitted (?:category|to trade)|direct listing|"
+                                    r"regional stock exchange|other stock exchange|^\W*(?:Sub\W*)?Trading in equity"),
+    ("relisting", r"relist|revocation of suspension"),
+    ("MENTIONS A PUBLIC ISSUE", r"public issue|initial public offer|\bIPO\b"),
+]
+
+
+def other_new_listings(year: int, new_bse: pd.DataFrame, listings: pd.DataFrame) -> pd.DataFrame:
+    """BSE new listings without an IPO listing notice, each labelled by the first listing or
+    trading notice that names its scrip code. Anything that mentions a public issue, or
+    that no notice explains, needs a look by hand."""
+    import re
+    rest = new_bse[~new_bse["symbol"].astype(str).isin(set(listings["scrip_code"].dropna()))].copy()
+    codes = set(rest["symbol"].astype(str))
+    first_notice: dict[str, dict] = {}
+    for notice in bse_notices.load_range(dt.date(year - 1, 10, 1), dt.date(year, 12, 31)):
+        subject = notice["subject"]
+        if not re.search(r"listing|trading", subject, re.I) or re.search(r"delisting|discontinu", subject, re.I):
+            continue
+        for code in set(re.findall(r"\b\d{6}\b", notice["subject"] + " " + notice["content"][:3000])) & codes:
+            first_notice.setdefault(code, notice)
+
+    names = dict(zip(rest["symbol"].astype(str), rest["name"].astype(str).str.strip()))
+
+    def kind(code: str) -> tuple[str, str]:
+        notice = first_notice.get(code)
+        if notice is None:
+            # Two kinds that BSE lists without a notice, recognised by name only (an inference):
+            # "PVR LTD*" trades a few days in tiny volumes beside the main code of a listed company;
+            # "EIHLR" (75xxxx) trades during that company's rights issue.
+            if names[code].endswith("*"):
+                return "starred code of a listed company (by name)", ""
+            if code.startswith("75") and names[code].endswith("LR"):
+                return "rights letters (by name)", ""
+            return "no notice names this code", ""
+        # The subject names the kind of security more reliably than the body does.
+        for text in (notice["subject"], notice["content"]):
+            for label, pattern in _OTHER_LISTING_KINDS:
+                if re.search(pattern, text, re.I | re.M):
+                    return label, notice["notice"]
+        return "other: " + notice["subject"][:60], notice["notice"]
+
+    rest[["kind", "notice"]] = [kind(str(c)) for c in rest["symbol"]]
+    return rest
+
+
 def letter_text(url: str, session: requests.Session) -> str | None:
     """Text of an anchor allocation letter, or None if it isn't a PDF with text."""
     path = bse_notices.fetch_attachment(url, session)
@@ -121,6 +173,9 @@ def run(year: int, letters: bool = True) -> pd.DataFrame:
     WORK_DIR.mkdir(parents=True, exist_ok=True)
     ipos.to_csv(WORK_DIR / f"bse_notice_coverage_{year}.csv", index=False)
     report(ipos, new_bse, listings)
+    other = other_new_listings(year, new_bse, listings)
+    other.to_csv(WORK_DIR / f"bse_other_new_listings_{year}.csv", index=False)
+    report_other_listings(other, len(new_bse))
     return ipos
 
 
@@ -190,6 +245,15 @@ def report(ipos: pd.DataFrame, new_bse: pd.DataFrame, listings: pd.DataFrame) ->
           f"{int(covered.sum())}")
     if (~covered).any():
         print(sme_new[~covered][["date", "symbol", "name", "series", "open"]].to_string(index=False))
+
+
+def report_other_listings(other: pd.DataFrame, total: int) -> None:
+    print(f"\nBSE new listings: {total}; without an IPO listing notice: {len(other)}")
+    print("  " + ", ".join(f"{k}: {v}" for k, v in other["kind"].str.split(":").str[0].value_counts().items()))
+    look = other[other["kind"].str.startswith(("MENTIONS", "no notice", "other"))]
+    if len(look):
+        print("  to check by hand:")
+        print(look[["date", "symbol", "name", "series", "kind", "notice"]].to_string(index=False))
 
 
 def main(argv: list[str] | None = None) -> None:
