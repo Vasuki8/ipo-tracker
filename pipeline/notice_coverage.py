@@ -41,7 +41,7 @@ _OTHER_LISTING_KINDS = [  # checked in order against the listing notice that nam
     ("bonus shares", r"\bbonus\b"),
     ("partly paid shares", r"partly paid"),
     ("fund units", r"\bETF\b|mutual fund|\bunits\b"),
-    ("permitted or direct listing", r"IndoNext|permitted (?:category|to trade)|direct listing|"
+    ("permitted or direct listing", r"IndoNext|permitted (?:category|to trade)|permission to trade|direct listing|"
                                     r"regional stock exchange|other stock exchange|^\W*(?:Sub\W*)?Trading in equity"),
     ("relisting", r"relist|revocation of suspension"),
     ("MENTIONS A PUBLIC ISSUE", r"public issue|initial public offer|\bIPO\b"),
@@ -58,7 +58,8 @@ def other_new_listings(year: int, new_bse: pd.DataFrame, listings: pd.DataFrame)
     first_notice: dict[str, dict] = {}
     for notice in bse_notices.load_range(dt.date(year - 1, 10, 1), dt.date(year, 12, 31)):
         subject = notice["subject"]
-        if not re.search(r"listing|trading", subject, re.I) or re.search(r"delisting|discontinu", subject, re.I):
+        if (not re.search(r"listing|trading|permission to trade", subject, re.I)
+                or re.search(r"delisting|discontinu", subject, re.I)):
             continue
         for code in set(re.findall(r"\b\d{6}\b", notice["subject"] + " " + notice["content"][:3000])) & codes:
             first_notice.setdefault(code, notice)

@@ -210,7 +210,9 @@ def parse_listing(notice: dict) -> dict | None:
     # Some SME notices drop the "Market Lot" label and leave the number after the ISIN.
     lot = (_search(r"Market Lot\s*:?\s*([\d,]+)", text)
            or _search(r"ISIN No\.?\s*IN[A-Z0-9]{10}\s*([\d,]+)\s*Issue Price", text))
-    # Until SME platforms brought large lots, notices said trades are "in unit market lot (i.e. one share)".
+    # Older notices put the lot in a sentence: "in unit market lot (i.e. one share)" for the
+    # main board, "in minimum market lot (i.e. 4000 equity shares)" for SME issues (2012).
+    lot = lot or _search(r"minimum market lot\s*\(\s*i\.\s*e\.,?\s*([\d,]+)\s*equity shares", text)
     if lot is None and re.search(r"\bunit market lot\b", text, re.I):
         lot = "1"
     # In 2010 the scrip code sits in a table row after the "Scrip Code" header.

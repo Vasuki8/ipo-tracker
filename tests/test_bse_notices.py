@@ -268,3 +268,17 @@ def test_parse_listing_2011_category_prices_trading_notice_and_unit_lot():
     assert bse_notices.parse_listing(_listing(
         "Listing of additional units of IDBI Mutual Fund – IDBI Gold ETF (IDBIGOLD) (Scrip Code: 533719)",
         "Issue Price: Rs. 2901.5624")) is None
+
+
+def test_parse_listing_2012_sme_lot_in_a_sentence():
+    # BCB Finance, Mar 2012: the SME lot is given only in the trading sentence.
+    row = bse_notices.parse_listing(_listing(
+        "Listing of Equity Shares of BCB Finance Limited",
+        "ISIN No. INE164L01015 Issue Price: Rs. 25/- per share Trades effected in this scrip will be in "
+        "minimum market lot (i.e. 4000 equity shares) and the same shall be modified by the Exchange"))
+    assert row["market_lot"] == 4000.0
+    row = bse_notices.parse_listing(_listing(
+        "Listing of Equity Shares of Bronze Infra-Tech Limited",
+        "ISIN No. INE164L01015 Issue Price: Rs. 15/- Trades effected in this scrip will be in "
+        "minimum market lot (i.e. 8,000 equity shares)"))
+    assert row["market_lot"] == 8000.0
