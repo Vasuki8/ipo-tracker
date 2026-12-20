@@ -53,7 +53,7 @@ def match_anchors(anchors: pd.DataFrame, listings: pd.DataFrame) -> pd.Series:
     return anchors["key"].map(by_key).fillna(prefix.map(by_prefix))
 
 
-def run(year: int) -> pd.DataFrame:
+def run(year: int, letters: bool = True) -> pd.DataFrame:
     listings, anchors = bse_notices.ipo_notices(dt.date(year - 1, 12, 15), dt.date(year, 12, 31))
     listings = listings[pd.to_datetime(listings["listing_date"]).dt.year == year]
     anchors["isin"] = match_anchors(anchors, listings)
@@ -64,17 +64,29 @@ def run(year: int) -> pd.DataFrame:
     anchors["issuer"] = anchors["isin"].str[:7]
 
     ours = pd.read_csv(WORK_DIR / f"nse_ipos_{year}.csv", parse_dates=["listing_date"])
-    ours = ours[ours["likely_ipo"] & ~ours["needs_review"]].assign(issuer=lambda d: d["isin"].str[:7])
+    # Rows flagged for review are kept: a BSE IPO notice confirms them.
+    ours = ours[ours["likely_ipo"]].assign(issuer=lambda d: d["isin"].str[:7])
+    excluded = pd.read_csv(WORK_DIR / f"nse_all_new_companies_{year}.csv")
+    excluded = excluded[~excluded["likely_ipo"]].assign(issuer=lambda d: d["isin"].str[:7])
+    excluded = excluded.drop_duplicates("issuer").set_index("issuer")
     new_bse = bse_new_listings(year)
 
     # One row per IPO: NSE IPOs, plus public issues listed on BSE only.
-    nse = ours[["isin", "issuer", "symbol", "board", "listing_date", "issue_price"]].assign(listed_on="NSE+BSE or NSE")
+    nse = ours[["isin", "issuer", "symbol", "board", "listing_date", "issue_price", "needs_review"]].assign(
+        listed_on="NSE+BSE or NSE")
     bse_only = listings[~listings["issuer"].isin(set(ours["issuer"]))].copy()
     bse_only = pd.DataFrame({
         "isin": bse_only["isin"], "issuer": bse_only["issuer"], "symbol": bse_only["scrip_code"],
         "board": bse_only["group"].isin(bse_bhavcopy.SME_GROUPS).map({True: "SME", False: "Mainboard"}),
         "listing_date": pd.to_datetime(bse_only["listing_date"]), "issue_price": None, "listed_on": "BSE only"})
+    # An IPO notice for a company our NSE rules left out is a possible miss, not a BSE-only issue.
+    on_nse = bse_only["issuer"].isin(excluded.index)
+    bse_only.loc[on_nse, "listed_on"] = "NSE, excluded by our rules"
+    bse_only.loc[on_nse, "symbol"] = bse_only.loc[on_nse, "issuer"].map(excluded["symbol"])
+    bse_only.loc[on_nse, "issue_price"] = bse_only.loc[on_nse, "issuer"].map(excluded["issue_price"])
+    bse_only["excluded_because"] = bse_only["issuer"].map(excluded["not_ipo_reasons"])
     ipos = pd.concat([nse, bse_only], ignore_index=True)
+    ipos["needs_review"] = ipos["needs_review"].fillna(False).astype(bool)
 
     ln = listings.drop_duplicates("issuer").set_index("issuer")
     ipos["notice_isin"] = ipos["issuer"].map(ln["isin"])
@@ -100,7 +112,7 @@ def run(year: int) -> pd.DataFrame:
     session = requests.Session()
     session.headers["User-Agent"] = UA
     managers = {}
-    for issuer, url in an["letter_url"].dropna().items():
+    for issuer, url in (an["letter_url"].dropna().items() if letters else []):
         if issuer in set(ipos["issuer"]):
             text = letter_text(url, session)
             managers[issuer] = "; ".join(bse_notices.lead_managers(text)) if text else "(no text in letter)"
@@ -115,6 +127,27 @@ def run(year: int) -> pd.DataFrame:
 def report(ipos: pd.DataFrame, new_bse: pd.DataFrame, listings: pd.DataFrame) -> None:
     never = ipos[ipos["never_traded"]]
     ipos = ipos[~ipos["never_traded"]]
+    has_notice = ipos["notice_issue_price"].notna()
+
+    # Our NSE list checked against the notices, before the coverage table.
+    review = ipos[ipos["needs_review"]]
+    if len(review):
+        print(f"Flagged for review (big listing-day fall): {len(review)}; confirmed by a BSE IPO notice: "
+              f"{int(review['notice_issue_price'].notna().sum())}")
+        unconfirmed = review[review["notice_issue_price"].isna()]
+        if len(unconfirmed):
+            print("  no IPO notice (probably not an IPO): " + ", ".join(unconfirmed["symbol"].astype(str)))
+    missing = ipos[(ipos["listed_on"] == "NSE+BSE or NSE") & (ipos["board"] == "Mainboard") & ~has_notice
+                   & ~ipos["needs_review"]]
+    if len(missing):
+        print("Mainboard IPOs in our list with no BSE IPO notice: " + ", ".join(missing["symbol"].astype(str)))
+    excluded = ipos[ipos["listed_on"] == "NSE, excluded by our rules"]
+    if len(excluded):
+        print("BSE IPO notices for companies our NSE rules left out:")
+        print(excluded[["symbol", "board", "listing_date", "notice_issue_price", "issue_price", "excluded_because"]]
+              .to_string(index=False))
+    # The coverage table counts confirmed IPOs only.
+    ipos = ipos[~ipos["needs_review"] | has_notice]
     has_notice = ipos["notice_issue_price"].notna()
     has_anchor = ipos["anchor_shares"].notna()
     named = ipos["lead_managers"].fillna("").str.len().gt(0) & ~ipos["lead_managers"].fillna("").str.startswith("(")
@@ -162,7 +195,10 @@ def report(ipos: pd.DataFrame, new_bse: pd.DataFrame, listings: pd.DataFrame) ->
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--year", type=int, required=True)
-    run(parser.parse_args(argv).year)
+    parser.add_argument("--no-letters", action="store_true",
+                        help="don't download anchor letters (e.g. while a notice download is running)")
+    args = parser.parse_args(argv)
+    run(args.year, letters=not args.no_letters)
 
 
 if __name__ == "__main__":
