@@ -127,3 +127,7 @@ def test_parse_anchor_subject_wordings():
     assert row["anchor_price"] == 452.0
     assert bse_notices.parse_anchor(
         _listing("FPO of VODAFONE IDEA LIMITED -Allocation to Anchor Investors", content)) is None
+    # Northern Arc, 13 Sep 2024: the subject stops at "Anchor".
+    assert bse_notices.parse_anchor(_listing(
+        "Public Issue of Northern Arc Capital Limited - Allocation to Anchor", content))["company"] \
+        == "Northern Arc Capital Limited"

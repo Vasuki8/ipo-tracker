@@ -142,7 +142,7 @@ def load_range(start: dt.date, end: dt.date, with_html: bool = False) -> list[di
 # ------------------------------------------------------------------ parsing
 
 _LISTING_SUBJECT = re.compile(r"^Listing of Equity Shares of (.+?)\.?$", re.I)
-_ANCHOR_SUBJECT = re.compile(r"\b(Public Issue|IPO|FPO) of (.+?)\s*[-–]+\s*Allocation to Anchor Investors", re.I)
+_ANCHOR_SUBJECT = re.compile(r"\b(Public Issue|IPO|FPO) of (.+?)\s*[-–]+\s*Allocation to Anchor\b", re.I)
 # BSE's pages sometimes break words with a space ("Tues day", "202 4"), so a
 # date allows spaces inside the weekday, the month and the year.
 _DATE = r"([A-Za-z][A-Za-z ]*?)\s+(\d{1,2})\s*,\s*(\d[\d ]{2,4}?\d)\b"
