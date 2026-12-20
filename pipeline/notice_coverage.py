@@ -131,9 +131,16 @@ def report(ipos: pd.DataFrame, new_bse: pd.DataFrame, listings: pd.DataFrame) ->
     print(f"\nNSE IPOs with a BSE listing notice: {len(nse)}")
     print(f"  issue price agrees with the price files: {int((nse['notice_issue_price'] == nse['issue_price']).sum())}")
     print(f"  listing date agrees: {int((nse['notice_listing_date'] == nse['listing_date']).sum())}")
-    anchored = ipos[has_anchor & ipos["issue_price"].notna()]
-    print(f"  anchor price equals issue price: {int((anchored['anchor_price'] == anchored['issue_price']).sum())}"
-          f" of {len(anchored)}")
+    anchored = ipos[has_anchor & ipos["notice_issue_price"].notna()]
+    ratio = anchored["anchor_price"] / anchored["notice_issue_price"]
+    print(f"\nAnchor notices: {len(anchored)}; anchor price equals issue price: {int((ratio == 1).sum())}, "
+          f"below: {int((ratio < 1).sum())} (anchors pay the difference), above: {int((ratio > 1).sum())}")
+    # A price band's cap is at most 120% of its floor, so an anchor price more than 20% away
+    # from the issue price belongs to another offer (Claris Lifesciences relaunched in 2010).
+    other_offer = anchored[(ratio > 1.2) | (ratio < 1 / 1.2)]
+    if len(other_offer):
+        print("  more than a price band apart (probably an earlier, withdrawn offer):")
+        print(other_offer[["symbol", "anchor_notice", "anchor_price", "notice_issue_price"]].to_string(index=False))
 
     bo = ipos[ipos["listed_on"] == "BSE only"]
     print(f"\nPublic issues listed on BSE only: {len(bo)} ({int((bo['board'] == 'SME').sum())} SME)")
