@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import io
+import re
 import zipfile
 from pathlib import Path
 
@@ -41,13 +42,37 @@ def path_for(day: dt.date) -> Path:
     return RAW_DIR / f"{day:%Y}" / f"{day:%Y%m%d}.{ext}"
 
 
+def _split_joined_rows(text: str) -> str:
+    """Put back line breaks BSE sometimes leaves out (29 Dec 2021: two records on
+    one line). A record starts with a 6-digit scrip code whose type, three fields
+    later, is a single letter such as Q."""
+    lines = text.splitlines()
+    if not lines:
+        return text
+    n = len(lines[0].split(","))
+    out = [lines[0]]
+    for line in lines[1:]:
+        fields = line.split(",")
+        while len(fields) > n:
+            cut = next((i for i in range(n - 2, len(fields) - 3)
+                        if re.fullmatch(r"\d{6}", fields[i].strip()) and re.fullmatch(r"[A-Z]", fields[i + 3].strip())),
+                       None)
+            if cut is None:
+                break
+            out.append(",".join(fields[:cut]))
+            fields = fields[cut:]
+        out.append(",".join(fields))
+    return "\n".join(out) + "\n"
+
+
 def load_day(day: dt.date) -> pd.DataFrame | None:
     path = path_for(day)
     if not path.exists():
         return None
     if path.suffix == ".zip":
         with zipfile.ZipFile(path) as zf:
-            raw = pd.read_csv(io.BytesIO(zf.read(zf.namelist()[0])), dtype=str)
+            text = _split_joined_rows(zf.read(zf.namelist()[0]).decode("latin-1"))
+            raw = pd.read_csv(io.StringIO(text), dtype=str)
     else:
         raw = pd.read_csv(path, dtype=str)
     raw.columns = [c.strip() for c in raw.columns]
@@ -74,6 +99,17 @@ def load_day(day: dt.date) -> pd.DataFrame | None:
         df[col] = pd.to_numeric(df[col], errors="coerce")
     df.insert(0, "date", pd.Timestamp(day))
     return df[COLUMNS]
+
+
+def latest_isin_map() -> pd.Series:
+    """Scrip code -> ISIN from the newest BSE file with ISINs (UDiFF, from July 2024).
+    BSE's older files have no ISIN; this fills it in for companies still trading."""
+    files = sorted(p for p in RAW_DIR.glob("*/*.csv"))
+    if not files:
+        return pd.Series(dtype="string")
+    day = dt.datetime.strptime(files[-1].stem, "%Y%m%d").date()
+    latest = load_day(day)
+    return latest.dropna(subset=["isin"]).drop_duplicates("symbol").set_index("symbol")["isin"]
 
 
 def load_range(start: dt.date, end: dt.date) -> pd.DataFrame:

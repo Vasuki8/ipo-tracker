@@ -15,6 +15,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import re
 import datetime as dt
 from pathlib import Path
 
@@ -146,30 +147,33 @@ def classify(new: pd.DataFrame) -> pd.DataFrame:
 
 # ------------------------------------------------------- BSE confirmation
 
-def confirm_on_bse(listings: pd.DataFrame, bse: pd.DataFrame) -> pd.Series:
+def confirm_on_bse(listings: pd.DataFrame, bse: pd.DataFrame, isin_map: pd.Series | None = None) -> pd.Series:
     """Check each NSE listing against BSE's files.
 
     An IPO normally starts trading on both exchanges the same day, and BSE's
     file shows a previous close of 0 on a share's first day. A company that
     was already trading on BSE is a direct listing on NSE, not an IPO.
     BSE's older files have no ISIN; scrip codes are mapped to ISINs from its
-    newer files where possible, otherwise the match is by date and price.
+    newer files where possible (isin_map: from BSE's latest file), and compared
+    on the issuer part of the ISIN (first 7 characters), which survives splits.
+    Otherwise the match is by date, then BSE short name = NSE symbol or price.
     """
     isin_of = (bse.dropna(subset=["isin"]).drop_duplicates("symbol")
                .set_index("symbol")["isin"])
+    if isin_map is not None:
+        isin_of = isin_of.combine_first(isin_map)
     bse = bse.assign(isin=bse["isin"].fillna(bse["symbol"].map(isin_of)))
+    bse["issuer"] = bse["isin"].str[:7]
     first = bse.sort_values("date").groupby("symbol", as_index=False).first()
     window_start = bse["date"].min() + pd.Timedelta(days=WARMUP_DAYS)
     new_on_bse = first[(first["date"] >= window_start) & (first["prev_close"] == 0)]
-    seen_before = {}
-    for isin_, d in bse.dropna(subset=["isin"]).groupby("isin")["date"].min().items():
-        seen_before[isin_] = d
+    seen_before = bse.dropna(subset=["issuer"]).groupby("issuer")["date"].min().to_dict()
 
     status = []
     for row in listings.itertuples():
         isin_ = row.isin if isinstance(row.isin, str) and row.isin.startswith("IN") else None
-        if isin_ and isin_ in seen_before:
-            first_bse = seen_before[isin_]
+        if isin_ and isin_[:7] in seen_before:
+            first_bse = seen_before[isin_[:7]]
             if first_bse < row.listing_date - pd.Timedelta(days=3):
                 status.append("already traded on BSE")
             else:
@@ -177,7 +181,11 @@ def confirm_on_bse(listings: pd.DataFrame, bse: pd.DataFrame) -> pd.Series:
             continue
         same = new_on_bse[(new_on_bse["date"] - row.listing_date).abs() <= pd.Timedelta(days=1)]
         if isin_:
-            same = same[same["isin"].isna()]  # an ISIN match would have been found above
+            same = same[same["issuer"].isna()]  # an ISIN match would have been found above
+        names = same["name"].str.upper().str.replace(r"[^A-Z0-9]", "", regex=True)
+        if len(same) and (names == re.sub(r"[^A-Z0-9]", "", str(row.symbol).upper())).any():
+            status.append("new on BSE same day (name match)")
+            continue
         ratio = (same["close"] / row.listing_close - 1).abs()
         status.append("new on BSE same day (price match)" if len(ratio) and ratio.min() < 0.05
                       else "not found on BSE")
@@ -264,7 +272,7 @@ def run(year: int) -> pd.DataFrame:
 
     new = find_new_listings(prices, year)
     bse = bse_bhavcopy.load_range(start, dt.date(year, 12, 31))
-    new["bse_status"] = confirm_on_bse(new, bse)
+    new["bse_status"] = confirm_on_bse(new, bse, bse_bhavcopy.latest_isin_map())
     new.loc[new["bse_status"] == "already traded on BSE", "likely_ipo"] = False
     new.loc[new["bse_status"] == "already traded on BSE", "not_ipo_reasons"] = "already traded on BSE"
     # Thinly traded SME shares can go a month or more without a trade, so a

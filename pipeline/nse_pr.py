@@ -80,11 +80,12 @@ def load_corporate_actions(start: dt.date, end: dt.date) -> pd.DataFrame:
 
 def _parse_ex_date(text: pd.Series) -> pd.Series:
     """NSE wrote EX_DT as 15/10/2025 until 10-Oct-2025 and as 2025-10-15 from
-    13-Oct-2025. Blank means no ex-date (meetings). Anything else that fails
-    to parse is an error, so a future format change can't drop rows silently."""
-    dmy = pd.to_datetime(text, format="%d/%m/%Y", errors="coerce")
-    iso = pd.to_datetime(text, format="%Y-%m-%d", errors="coerce")
-    out = dmy.fillna(iso)
+    13-Oct-2025 (and as 02-05-2016 in one April 2016 file). Blank means no
+    ex-date (meetings). Anything else that fails to parse is an error, so a
+    future format change can't drop rows silently."""
+    out = pd.to_datetime(text, format="%d/%m/%Y", errors="coerce")
+    for fmt in ("%Y-%m-%d", "%d-%m-%Y"):
+        out = out.fillna(pd.to_datetime(text, format=fmt, errors="coerce"))
     bad = text[out.isna() & (text != "")]
     if len(bad):
         raise ValueError(f"unrecognised EX_DT values: {bad.unique()[:5].tolist()}")
@@ -95,6 +96,8 @@ def _read_bc(raw: bytes) -> pd.DataFrame:
     """Parse a Bc file. PURPOSE is free text and sometimes contains commas,
     so every field after the ninth belongs to it."""
     lines = raw.decode("latin-1").splitlines()
+    if not lines:  # e.g. 10 Jan 2022's file is empty
+        return pd.DataFrame(columns=["SERIES", "SYMBOL", "PURPOSE", "EX_DT"], dtype=str)
     header = [c.strip() for c in lines[0].split(",")]
     n = len(header)
     rows = [line.split(",", n - 1) for line in lines[1:] if line.strip()]
@@ -135,7 +138,8 @@ def load_index_closes(start: dt.date, end: dt.date) -> pd.DataFrame:
             name = _member(zf, "Pd")
             if not name:
                 continue
-            pd_file = pd.read_csv(io.BytesIO(zf.read(name)), dtype=str)
+            # A few 2018-19 files are not UTF-8.
+            pd_file = pd.read_csv(io.BytesIO(zf.read(name)), dtype=str, encoding="latin-1")
         pd_file.columns = [c.strip() for c in pd_file.columns]
         idx = pd_file[pd_file["MKT"].str.strip() == "Y"]
         for _, r in idx.iterrows():
