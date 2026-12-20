@@ -37,7 +37,8 @@ def bse_new_listings(year: int) -> pd.DataFrame:
 
 _OTHER_LISTING_KINDS = [  # checked in order against the listing notice that names the scrip code
     ("scheme of arrangement or demerger", r"schema\.asp|scheme of arrangement|demerg|amalgamat"),
-    ("rights entitlement", r"rights entitlement|letters? of rights"),
+    ("rights entitlement", r"rights entitlement|letters? of rights|rights renunciation"),
+    ("new shares of a listed company", r"new securities|new equity shares"),
     ("bonus shares", r"\bbonus\b"),
     ("partly paid shares", r"partly paid"),
     ("fund units", r"\bETF\b|mutual fund|\bunits\b"),
@@ -65,16 +66,32 @@ def other_new_listings(year: int, new_bse: pd.DataFrame, listings: pd.DataFrame)
             first_notice.setdefault(code, notice)
 
     names = dict(zip(rest["symbol"].astype(str), rest["name"].astype(str).str.strip()))
+    # BSE also lists second codes of companies already trading, without a notice: "PVR LTD*"
+    # (tiny volumes, a few days) or 632215 beside Axis Bank's 532215 (2013). They are recognised
+    # by a same-named code trading that day at a close within 10%, or by the main code 100000
+    # lower (an inference). Short names collide: the demerged "PANKAJ POLY" (2012) shares its
+    # name with its parent but not its price.
+    bse = bse_bhavcopy.load_range(dt.date(year, 1, 1), dt.date(year, 12, 31))
+    norm = bse["name"].astype(str).str.upper().str.replace(r"[^A-Z0-9]", "", regex=True)
+    closes = list(zip(bse["date"], norm, bse["symbol"].astype(str), bse["close"]))
+    traded_codes = set(bse["symbol"].astype(str))
+    first_day = dict(zip(rest["symbol"].astype(str), rest["date"]))
+    first_close = dict(zip(rest["symbol"].astype(str), rest["close"]))
+
+    def second_code(code: str) -> bool:
+        name = re.sub(r"[^A-Z0-9]", "", names[code].upper())
+        same_name = any(d == first_day[code] and n == name and c != code
+                        and abs(close / first_close[code] - 1) <= 0.10 for d, n, c, close in closes)
+        return (names[code].endswith("*") or same_name
+                or (code.startswith("6") and str(int(code) - 100000) in traded_codes))
 
     def kind(code: str) -> tuple[str, str]:
         notice = first_notice.get(code)
         if notice is None:
-            # Two kinds that BSE lists without a notice, recognised by name only (an inference):
-            # "PVR LTD*" trades a few days in tiny volumes beside the main code of a listed company;
-            # "EIHLR" (75xxxx) trades during that company's rights issue.
-            if names[code].endswith("*"):
-                return "starred code of a listed company (by name)", ""
-            if code.startswith("75") and names[code].endswith("LR"):
+            if second_code(code):
+                return "second code of a listed company (by name or code)", ""
+            # "EIHLR", "BAJFINANCER" (75xxxx) trade during that company's rights issue (by name).
+            if code.startswith("75") and names[code].endswith("R"):
                 return "rights letters (by name)", ""
             return "no notice names this code", ""
         # The subject names the kind of security more reliably than the body does.
