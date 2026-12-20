@@ -87,3 +87,43 @@ def test_lead_managers_other_wordings():
 def test_name_key():
     assert bse_notices.name_key("Garuda Construction & Engineering Ltd.") == \
         bse_notices.name_key("GARUDA CONSTRUCTION AND ENGINEERING LIMITED")
+
+
+def _listing(subject: str, content: str) -> dict:
+    return {"notice": "x", "subject": subject, "content": content, "attachments": []}
+
+
+def test_parse_listing_reads_dates_with_words_broken_by_spaces():
+    # Medi Assist, 19 Jan 2024: BSE's page splits "Tuesday" and sometimes the year.
+    row = bse_notices.parse_listing(_listing(
+        "Listing of Equity Shares of Medi Assist Healthcare Services Limited",
+        "effective from Tues day, January 23, 202 4 , the equity shares shall be listed in the list of 'B ' "
+        "Group of Securities. Scrip Code 544088 ISIN No. INE456Z01021 Market Lot 1 Issue Price for the current "
+        "Public issue Rs. 418/- per share Date of Allotment in the public issue: Janu ary 18, 2024 Pari Pasu Yes"))
+    assert row["listing_date"] == dt.date(2024, 1, 23)
+    assert row["allotment_date"] == dt.date(2024, 1, 18)
+    assert row["group"] == "B"
+
+
+def test_parse_listing_reads_a_lot_size_without_its_label():
+    # Piotex, 16 May 2024: the "Market Lot" label is missing; the number follows the ISIN.
+    row = bse_notices.parse_listing(_listing(
+        "Listing of Equity Shares of PIOTEX INDUSTRIES LIMITED",
+        "effective from Friday, May 17, 2024 , Scrip Code 544178 ISIN No. INE0R4W01015 1200 Issue Price for "
+        "the current Public issue Rs. 94/- per share"))
+    assert row["market_lot"] == 1200.0
+
+
+def test_parse_listing_skips_further_public_offers():
+    assert bse_notices.parse_listing(_listing(
+        "Listing of Equity Shares of Vodafone Idea Limited pursuant to Further Public Offer",
+        "Issue Price for the current Public issue Rs. 11/- per share")) is None
+
+
+def test_parse_anchor_subject_wordings():
+    content = "12,141,102 equity shares have been subscribed at Rs. 452 /- per equity share."
+    row = bse_notices.parse_anchor(_listing("IPO of INDEGENE LIMITED - Allocation to Anchor Investors", content))
+    assert row["company"] == "INDEGENE LIMITED"
+    assert row["anchor_price"] == 452.0
+    assert bse_notices.parse_anchor(
+        _listing("FPO of VODAFONE IDEA LIMITED -Allocation to Anchor Investors", content)) is None

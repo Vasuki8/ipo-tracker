@@ -142,7 +142,10 @@ def load_range(start: dt.date, end: dt.date, with_html: bool = False) -> list[di
 # ------------------------------------------------------------------ parsing
 
 _LISTING_SUBJECT = re.compile(r"^Listing of Equity Shares of (.+?)\.?$", re.I)
-_ANCHOR_SUBJECT = re.compile(r"Public Issue of (.+?)\s*[-–]+\s*Allocation to Anchor Investors", re.I)
+_ANCHOR_SUBJECT = re.compile(r"\b(Public Issue|IPO|FPO) of (.+?)\s*[-–]+\s*Allocation to Anchor Investors", re.I)
+# BSE's pages sometimes break words with a space ("Tues day", "202 4"), so a
+# date allows spaces inside the weekday, the month and the year.
+_DATE = r"([A-Za-z][A-Za-z ]*?)\s+(\d{1,2})\s*,\s*(\d[\d ]{2,4}?\d)\b"
 
 
 def _num(text: str | None) -> float | None:
@@ -154,37 +157,50 @@ def _search(pattern: str, text: str) -> str | None:
     return m.group(1).strip() if m else None
 
 
+def _date_after(label: str, text: str) -> dt.date | None:
+    m = re.search(label + r"\s*" + _DATE, text, re.I)
+    if not m:
+        return None
+    month, day, year = (g.replace(" ", "") for g in m.groups())
+    try:
+        return dt.datetime.strptime(f"{month} {day} {year}", "%B %d %Y").date()
+    except ValueError:
+        return None
+
+
 def parse_listing(notice: dict) -> dict | None:
-    """Details from a listing notice for a public issue, or None for any other notice."""
+    """Details from a listing notice for an IPO, or None for any other notice
+    (further public offers included)."""
     m = _LISTING_SUBJECT.match(notice["subject"])
     text = notice["content"]
     price = _search(r"Issue Price for the current Public issue\s*:?\s*Rs\.?\s*([\d,]+(?:\.\d+)?)", text)
-    if not m or price is None:
+    if not m or price is None or re.search(r"Further Public Offer", notice["subject"], re.I):
         return None
-    effective = _search(r"effective from \w+day,\s*(\w+ \d{1,2},\s*\d{4})", text)
-    allotment = _search(r"Date of Allotment in the public issue\s*:?\s*(\w+ \d{1,2},\s*\d{4})", text)
+    # Some SME notices drop the "Market Lot" label and leave the number after the ISIN.
+    lot = (_search(r"Market Lot\s*([\d,]+)", text)
+           or _search(r"ISIN No\.?\s*IN[A-Z0-9]{10}\s*([\d,]+)\s*Issue Price", text))
     return {
         "company": m.group(1).strip(),
         "notice": notice["notice"],
-        "listing_date": dt.datetime.strptime(effective, "%B %d, %Y").date() if effective else None,
+        "listing_date": _date_after(r"effective from\s+[A-Za-z ]+?day\s*,", text),
         "group": _search(r"in the list of\s*'\s*([A-Z]+)\s*'", text),
         "issue_price": _num(price),
         "shares": _num(_search(r"No\. of Securities\s*([\d,]+)", text)),
         "scrip_code": _search(r"Scrip Code\s*(\d{6})", text),
         "isin": _search(r"ISIN No\.?\s*(IN[A-Z0-9]{10})", text),
-        "market_lot": _num(_search(r"Market Lot\s*([\d,]+)", text)),
-        "allotment_date": dt.datetime.strptime(allotment, "%B %d, %Y").date() if allotment else None,
+        "market_lot": _num(lot),
+        "allotment_date": _date_after(r"Date of Allotment in the public issue\s*:?", text),
     }
 
 
 def parse_anchor(notice: dict) -> dict | None:
     """Anchor allocation from a notice, or None for any other notice."""
     m = _ANCHOR_SUBJECT.search(notice["subject"])
-    if not m:
+    if not m or m.group(1).upper() == "FPO":
         return None
     text = notice["content"]
     return {
-        "company": m.group(1).strip(),
+        "company": m.group(2).strip(),
         "notice": notice["notice"],
         "anchor_shares": _num(_search(r"([\d,]+)\s*equity shares have been subscribed", text)),
         "anchor_price": _num(_search(r"subscribed[^.]*?at\s*Rs\.?\s*([\d,]+(?:\.\d+)?)", text)),
