@@ -240,8 +240,12 @@ def ipo_notices(start: dt.date, end: dt.date) -> tuple["pd.DataFrame", "pd.DataF
         if (row := parse_anchor(notice)) is not None:
             row["notice_day"] = notice["day"]
             anchors.append(row)
-    listings = pd.DataFrame(listings).drop_duplicates("notice")
-    anchors = pd.DataFrame(anchors).drop_duplicates("notice")
+    listing_cols = ["company", "notice", "listing_date", "group", "issue_price", "shares", "scrip_code", "isin",
+                    "market_lot", "allotment_date"]
+    anchor_cols = ["company", "notice", "anchor_shares", "anchor_price", "letter_url", "notice_day"]
+    # Built with fixed columns so a range with no such notices still gives usable frames.
+    listings = pd.DataFrame(listings, columns=listing_cols).drop_duplicates("notice")
+    anchors = pd.DataFrame(anchors, columns=anchor_cols).drop_duplicates("notice")
     for df in (listings, anchors):
         df["key"] = df["company"].map(name_key)
     listings["postponed"] = listings["key"].isin(postponed)
