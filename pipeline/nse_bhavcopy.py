@@ -17,7 +17,6 @@ import argparse
 import datetime as dt
 import io
 import json
-import sys
 import time
 import zipfile
 from pathlib import Path
@@ -64,7 +63,6 @@ def fetch_range(start: dt.date, end: dt.date, url_for=None, path_for=None,
     manifest_path = raw_dir / "manifest.json"
     manifest = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
     counts = {"downloaded": 0, "cached": 0, "no_file": 0, "error": 0}
-    consecutive_refusals = 0
     day = start
     while day <= end:
         key = day.isoformat()
@@ -94,24 +92,20 @@ def fetch_range(start: dt.date, end: dt.date, url_for=None, path_for=None,
                 target.write_bytes(r.content)
                 manifest[key] = "ok"
                 counts["downloaded"] += 1
-                consecutive_refusals = 0
                 break
             if status == 404 or (status == 200 and is_html):
                 manifest[key] = "no_file"
                 counts["no_file"] += 1
-                consecutive_refusals = 0
                 break
             if status in (403, 429):
-                consecutive_refusals += 1
-                time.sleep(30)
-                continue
+                # A refusal or rate limit from the site means stop, not retry.
+                manifest_path.parent.mkdir(parents=True, exist_ok=True)
+                manifest_path.write_text(json.dumps(manifest, indent=0, sort_keys=True))
+                raise SystemExit(f"Stopping: {url_for(day)} answered {status}")
             time.sleep(5 * (attempt + 1))
         else:
             manifest[key] = f"error:{status}"
             counts["error"] += 1
-        if consecutive_refusals >= 5:
-            print(f"Stopping: server refused {consecutive_refusals} times in a row", file=sys.stderr)
-            break
         manifest_path.parent.mkdir(parents=True, exist_ok=True)
         manifest_path.write_text(json.dumps(manifest, indent=0, sort_keys=True))
         time.sleep(DELAY_S)
