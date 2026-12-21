@@ -372,6 +372,16 @@ def test_parse_listing_2020_isin_without_no_and_commercial_paper():
         "effective from Wednesday, March 25, 2020 Scrip Code 718627 Market Lot 1 Issue Price Rs. 484692/-")) is None
 
 
+def test_parse_anchor_public_sme_issue():
+    # Prevest Denpro, Sep 2021.
+    n = bse_notices.parse_anchor({
+        "notice": "20210914-18", "attachments": [],
+        "subject": "Public SME Issue of Prevest Denpro Limited- Allocation to Anchor Investors",
+        "content": "under Anchor Investors (AIs) portion in the Public Issue, 9,02,400 equity shares have been "
+                   "subscribed today at Rs.84/- per equity share."})
+    assert (n["company"], n["anchor_shares"], n["anchor_price"]) == ("Prevest Denpro Limited", 902400, 84)
+
+
 class _FakeSession:
     """Answers with the given status codes in turn and counts the requests."""
     def __init__(self, *codes):

@@ -161,7 +161,7 @@ _NOT_AN_IPO_SUBJECT = re.compile(
     r"|roll\s?-?over|\bFMP\b|fixed maturity|\bfund\b"
     r"|commercial paper", re.I)  # "Listing of Commercial Paper of Larsen & Toubro Limited" (2020)  # "Listing of Roll Over of TATA MF FMP ..." (2014)
 _POSTPONED_SUBJECT = re.compile(r"^Postponement in Listing of (?:Equity Shares of )?(.+?)\.?$", re.I)
-_ANCHOR_SUBJECT = re.compile(r"\b(Public Issue|IPO|FPO) of (.+?)\s*[-–]+\s*(?:Revised?\s+)?Allocation to Anchor\b", re.I)
+_ANCHOR_SUBJECT = re.compile(r"\b(Public (?:SME )?Issue|IPO|FPO) of (.+?)\s*[-–]+\s*(?:Revised?\s+)?Allocation to Anchor\b", re.I)
 # Infrastructure and real estate investment trusts also have anchor books (IRB InvIT Fund,
 # India Grid Trust, 2017); they are not company IPOs.
 # "Embassy Office Parks REIT (the "Embassy REIT")" (2019) puts the word before a parenthesis.
