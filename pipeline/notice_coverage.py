@@ -100,6 +100,9 @@ def other_new_listings(year: int, new_bse: pd.DataFrame, listings: pd.DataFrame)
                 return "rights entitlements (by series)", ""
             if code.startswith("75") and names[code].endswith("R"):
                 return "rights letters (by name)", ""
+            # No issue is priced below ₹1: "REHSPM" and four like it opened at ₹0.02–0.33 (2019).
+            if first_close[code] < 1:
+                return "first trade below ₹1 (too low for an issue)", ""
             # BSE issues codes in sequence, and each year's IPO codes start above the previous
             # year's (checked 2010-2016). A code below the year's first IPO code was issued in an
             # earlier year: closed-end fund units or an older company first trading now (2016).
@@ -117,6 +120,9 @@ def other_new_listings(year: int, new_bse: pd.DataFrame, listings: pd.DataFrame)
         if (bse_notices._LISTING_SUBJECT.match(notice["subject"])
                 and not re.search(r"issue price|public issue|initial public|\bIPO\b(?! and other)", notice["content"], re.I)):
             return "listing without an issue (no price in the notice)", notice["notice"]
+        # An old code resuming trade, e.g. after a suspension for unpaid fees (Spaceage, 2019).
+        if first_ipo_code is not None and int(code) < first_ipo_code:
+            return "code issued before this year's IPO codes", notice["notice"]
         return "other: " + notice["subject"][:60], notice["notice"]
 
     rest[["kind", "notice"]] = [kind(str(c)) for c in rest["symbol"]]
