@@ -65,6 +65,8 @@ def other_new_listings(year: int, new_bse: pd.DataFrame, listings: pd.DataFrame)
         for code in set(re.findall(r"\b\d{6}\b", notice["subject"] + " " + notice["content"][:3000])) & codes:
             first_notice.setdefault(code, notice)
 
+    ipo_codes = pd.to_numeric(listings["scrip_code"], errors="coerce").dropna()
+    first_ipo_code = int(ipo_codes.min()) if len(ipo_codes) else None
     names = dict(zip(rest["symbol"].astype(str), rest["name"].astype(str).str.strip()))
     series = dict(zip(rest["symbol"].astype(str), rest["series"].astype(str).str.strip()))
     # BSE also lists second codes of companies already trading, without a notice: "PVR LTD*"
@@ -97,6 +99,11 @@ def other_new_listings(year: int, new_bse: pd.DataFrame, listings: pd.DataFrame)
                 return "rights entitlements (by series)", ""
             if code.startswith("75") and names[code].endswith("R"):
                 return "rights letters (by name)", ""
+            # BSE issues codes in sequence, and each year's IPO codes start above the previous
+            # year's (checked 2010-2016). A code below the year's first IPO code was issued in an
+            # earlier year: closed-end fund units or an older company first trading now (2016).
+            if first_ipo_code is not None and int(code) < first_ipo_code:
+                return "code issued before this year's IPO codes", ""
             return "no notice names this code", ""
         # The subject names the kind of security more reliably than the body does.
         for text in (notice["subject"], notice["content"]):

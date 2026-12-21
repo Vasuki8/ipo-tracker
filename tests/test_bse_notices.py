@@ -295,3 +295,18 @@ def test_parse_listing_skips_fund_rollovers_and_preferential_allotments():
         "with effect from Monday, September 22, 2014 Security Details 500,000 equity shares of Rs.10/- each "
         "issued at a premium of Re.230/- per share to Promoters and Other than Promoters on a preferential "
         "basis. Date of Allotment 28/05/2014 Issue Price Rs. 240/-")) is None
+
+
+def test_parse_listing_2016_long_categories_and_price_typo():
+    # ICICI Prudential Life, Sep 2016: a long list of investor categories before the price.
+    row = bse_notices.parse_listing(_listing(
+        "Listing of Equity Shares of ICICI Prudential Life Insurance Company Limited",
+        "ISIN No. INE726G01019 Issue Price: QIB ,NII, RII, Eligible ICICI Bank Shareholders and Anchor "
+        "Investor – Rs.334 /- per Equity Share (Face Value of Rs.10/- and premium of Rs. 324/-)"))
+    assert row["issue_price"] == 334.0
+    # Thyrocare, May 2016: the stated price is the face value by mistake; face value plus premium is right.
+    row = bse_notices.parse_listing(_listing(
+        "Listing of Equity Shares of Thyrocare Technologies Limited",
+        "ISIN No. INE594H01019 Issue Price: QIB ,NII, RII and Anchor Investor – Rs.10 /- per Equity Share "
+        "(Face Value of Rs.10/- and premium of Rs. 436/-)"))
+    assert row["issue_price"] == 446.0

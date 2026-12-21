@@ -199,8 +199,19 @@ def parse_listing(notice: dict) -> dict | None:
     # "Issue Price: QIB & NII category : Rs. 985/-" (SKS Microfinance, 2010),
     # "Issue Price: QIB, HNI, Retail & L&T Shareholders - Rs. 52/-" (L&T Finance Holdings, 2011),
     # "Issue Price: QIB, HNI, Anchor Rs.135/- Retail Shareholders - Rs.129/-" (Tree House, 2011).
-    price = _search(r"Issue Price(?: for the current Public issue)?\s*:?\s*(?:[A-Za-z&,/ ]{1,60}?\s*[-:–]?\s*)?"
+    # "QIB ,NII, RII, Eligible ICICI Bank Shareholders and Anchor Investor – Rs.334" (ICICI Prudential
+    # Life, 2016) needs the long limit; the class has no digits or dots, so it can't run past the price.
+    price = _search(r"Issue Price(?: for the current Public issue)?\s*:?\s*(?:[A-Za-z&,/ ]{1,120}?\s*[-:–]?\s*)?"
                     r"Rs\.?\s*([\d,]+(?:\.\d+)?)", text)
+    # Most notices also split the price into face value and premium. The two agree in 402 of 403
+    # notices from 2010-2016 and 2024; Thyrocare's (2016) says "Rs.10 /- per Equity Share (Face
+    # Value of Rs.10/- and premium of Rs. 436/-)", and 446 is right, so the split wins.
+    split = re.search(r"Face Value of Rs\.?\s*([\d.]+?)\.?\s*/?-?\s*(?:each\s*)?and (?:a\s*)?premium of R[se]\.?\s*"
+                      r"([\d,]+(?:\.\d+)?)", text, re.I)
+    if price is not None and split:
+        total = float(split.group(1)) + float(split.group(2).replace(",", ""))
+        if abs(total - _num(price)) > 0.01:
+            price = f"{total:g}"
     if not m or price is None or _NOT_AN_IPO_SUBJECT.search(notice["subject"]):
         return None
     # A listed company's preferential allotment can carry an IPO-like subject (SVP Global, 2014).
