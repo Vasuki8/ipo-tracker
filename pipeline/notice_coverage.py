@@ -59,7 +59,8 @@ def other_new_listings(year: int, new_bse: pd.DataFrame, listings: pd.DataFrame)
     first_notice: dict[str, dict] = {}
     for notice in bse_notices.load_range(dt.date(year - 1, 10, 1), dt.date(year, 12, 31)):
         subject = notice["subject"]
-        if (not re.search(r"listing|trading|permission to trade", subject, re.I)
+        # Word boundaries keep out "Shortlisting of scrips" (surveillance notices, 2017).
+        if (not re.search(r"\blisting|\btrading|permission to trade", subject, re.I)
                 or re.search(r"delisting|discontinu", subject, re.I)):
             continue
         for code in set(re.findall(r"\b\d{6}\b", notice["subject"] + " " + notice["content"][:3000])) & codes:
