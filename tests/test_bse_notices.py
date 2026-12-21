@@ -282,3 +282,16 @@ def test_parse_listing_2012_sme_lot_in_a_sentence():
         "ISIN No. INE164L01015 Issue Price: Rs. 15/- Trades effected in this scrip will be in "
         "minimum market lot (i.e. 8,000 equity shares)"))
     assert row["market_lot"] == 8000.0
+
+
+def test_parse_listing_skips_fund_rollovers_and_preferential_allotments():
+    assert bse_notices.parse_listing(_listing(
+        "Listing of Roll Over of TATA MF FMP Series 44 Scheme B", "Issue Price Rs. 10")) is None
+    assert bse_notices.parse_listing(_listing(
+        "Listing of ICICI Prudential FMP Series 70-366 D Plan I after roll over", "Issue Price Rs. 10")) is None
+    # SVP Global Ventures, Sep 2014: the subject reads like an IPO listing.
+    assert bse_notices.parse_listing(_listing(
+        "Listing of Equity Shares of SVP Global Ventures Ltd Limited.",
+        "with effect from Monday, September 22, 2014 Security Details 500,000 equity shares of Rs.10/- each "
+        "issued at a premium of Re.230/- per share to Promoters and Other than Promoters on a preferential "
+        "basis. Date of Allotment 28/05/2014 Issue Price Rs. 240/-")) is None

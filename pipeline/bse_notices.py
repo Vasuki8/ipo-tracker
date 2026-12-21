@@ -152,7 +152,8 @@ _LISTING_SUBJECT = re.compile(
     re.I)
 _NOT_AN_IPO_SUBJECT = re.compile(
     r"Further Public Offer|rights issue|\bbonus\b|warrant|debenture|bonds?\b|Depository Receipts"
-    r"|\bunits\b|\bETF\b", re.I)  # "Listing of additional units of IDBI Gold ETF" (2011)
+    r"|\bunits\b|\bETF\b"  # "Listing of additional units of IDBI Gold ETF" (2011)
+    r"|roll\s?-?over|\bFMP\b|fixed maturity|\bfund\b", re.I)  # "Listing of Roll Over of TATA MF FMP ..." (2014)
 _POSTPONED_SUBJECT = re.compile(r"^Postponement in Listing of (?:Equity Shares of )?(.+?)\.?$", re.I)
 _ANCHOR_SUBJECT = re.compile(r"\b(Public Issue|IPO|FPO) of (.+?)\s*[-–]+\s*Allocation to Anchor\b", re.I)
 # BSE's pages sometimes break words with a space ("Tues day", "202 4"), so a
@@ -201,6 +202,9 @@ def parse_listing(notice: dict) -> dict | None:
     price = _search(r"Issue Price(?: for the current Public issue)?\s*:?\s*(?:[A-Za-z&,/ ]{1,60}?\s*[-:–]?\s*)?"
                     r"Rs\.?\s*([\d,]+(?:\.\d+)?)", text)
     if not m or price is None or _NOT_AN_IPO_SUBJECT.search(notice["subject"]):
+        return None
+    # A listed company's preferential allotment can carry an IPO-like subject (SVP Global, 2014).
+    if re.search(r"on a preferential basis", text, re.I):
         return None
     isin = _search(r"ISIN No\.?\s*:?\s*((?:[A-Z0-9]\s?){12})", text)  # "I NE509K01011" happens
     isin = isin.replace(" ", "") if isin else None
