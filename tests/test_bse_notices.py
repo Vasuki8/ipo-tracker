@@ -345,3 +345,25 @@ def test_parse_anchor_2017_revision_and_trusts():
                     "Public Issue of BHARAT HIGHWAYS INVIT-Allocation to Anchor Investors",
                     "Public Issue of Embassy Office Parks REIT (the “Embassy REIT”)- Allocation to Anchor Investors"]:
         assert bse_notices.parse_anchor({**notice, "subject": subject}) is None, subject
+
+
+def test_parse_listing_2020_isin_without_no_and_commercial_paper():
+    # UTI AMC, Oct 2020: "ISIN INE094J01016" with no "No.".
+    n = bse_notices.parse_listing(_listing(
+        "Listing of Equity Shares of UTI Asset Management Company Limited",
+        "effective from Monday, October 12, 2020, the Equity Shares of UTI Asset Management Company Limited shall "
+        "be listed and admitted to dealings on the Exchange in the list of 'B' Group of Securities. No. of "
+        "Securities 126,787,254 Equity Shares of Rs.10/- each fully paid up Scrip Code 543238 ISIN INE094J01016 "
+        "Market Lot 1 Issue Price for the current Public issue Rs. 554/- per share (Face Value of Rs. 10/- and "
+        "premium of Rs. 544/-) Date of Allotment in the public issue October 08, 2020"))
+    assert n["company"] == "UTI Asset Management Company Limited"
+    assert (n["isin"], n["market_lot"], n["issue_price"]) == ("INE094J01016", 1, 554)
+    # A lower-case "isin" in running text is not read as one.
+    n = bse_notices.parse_listing(_listing(
+        "Listing of Equity Shares of X Limited",
+        "effective from Monday, October 12, 2020 Scrip Code 543238 the isin in the depository records Market Lot 1 "
+        "Issue Price for the current Public issue Rs. 554/- per share"))
+    assert n["isin"] is None
+    assert bse_notices.parse_listing(_listing(
+        "Listing of Commercial Paper of Larsen & Toubro Limited",
+        "effective from Wednesday, March 25, 2020 Scrip Code 718627 Market Lot 1 Issue Price Rs. 484692/-")) is None

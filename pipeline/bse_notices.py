@@ -153,7 +153,8 @@ _LISTING_SUBJECT = re.compile(
 _NOT_AN_IPO_SUBJECT = re.compile(
     r"Further Public Offer|rights issue|\bbonus\b|warrant|debenture|bonds?\b|Depository Receipts"
     r"|\bunits\b|\bETF\b"  # "Listing of additional units of IDBI Gold ETF" (2011)
-    r"|roll\s?-?over|\bFMP\b|fixed maturity|\bfund\b", re.I)  # "Listing of Roll Over of TATA MF FMP ..." (2014)
+    r"|roll\s?-?over|\bFMP\b|fixed maturity|\bfund\b"
+    r"|commercial paper", re.I)  # "Listing of Commercial Paper of Larsen & Toubro Limited" (2020)  # "Listing of Roll Over of TATA MF FMP ..." (2014)
 _POSTPONED_SUBJECT = re.compile(r"^Postponement in Listing of (?:Equity Shares of )?(.+?)\.?$", re.I)
 _ANCHOR_SUBJECT = re.compile(r"\b(Public Issue|IPO|FPO) of (.+?)\s*[-–]+\s*(?:Revised?\s+)?Allocation to Anchor\b", re.I)
 # Infrastructure and real estate investment trusts also have anchor books (IRB InvIT Fund,
@@ -230,13 +231,16 @@ def parse_listing(notice: dict) -> dict | None:
     if re.search(r"on a preferential basis", text, re.I):
         return None
     isin = _search(r"ISIN No\.?\s*:?\s*((?:[A-Z0-9]\s?){12})", text)  # "I NE509K01011" happens
+    if not isin:  # 2020 notices drop the "No": "ISIN INE018E01016" (case-sensitive, to skip words)
+        isin_match = re.search(r"\bISIN\s*:?\s*(I\s?N(?:\s?[A-Z0-9]){10})\b", text)
+        isin = isin_match.group(1) if isin_match else None
     isin = isin.replace(" ", "") if isin else None
     isin = isin if isin and isin.startswith("IN") else None
     if isin and not isin.startswith("INE"):  # e.g. Social Stock Exchange instruments (INS...)
         return None
     # Some SME notices drop the "Market Lot" label and leave the number after the ISIN.
     lot = (_search(r"Market Lot\s*:?\s*([\d,]+)", text)
-           or _search(r"ISIN No\.?\s*IN[A-Z0-9]{10}\s*([\d,]+)\s*Issue Price", text))
+           or _search(r"ISIN(?: No\.?)?\s*IN[A-Z0-9]{10}\s*([\d,]+)\s*Issue Price", text))
     # Older notices put the lot in a sentence: "in unit market lot (i.e. one share)" for the
     # main board, "in minimum market lot (i.e. 4000 equity shares)" for SME issues (2012).
     lot = lot or _search(r"minimum market lot\s*\(\s*i\.\s*e\.,?\s*([\d,]+)\s*equity shares", text)
