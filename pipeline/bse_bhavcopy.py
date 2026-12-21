@@ -28,7 +28,8 @@ from pipeline.nse_bhavcopy import COLUMNS, UDIFF_START, fetch_range
 RAW_DIR = Path(__file__).resolve().parent.parent / "data" / "raw" / "bse_bhavcopy"
 BASE = "https://www.bseindia.com/download/BhavCopy/Equity/"
 NON_EQUITY_GROUPS = {"F", "G", "IF", "E"}  # debt, govt securities, InvITs/funds, ETFs
-SME_GROUPS = {"M", "MT", "MS"}
+# "TS" is the Start-Up platform of BSE SME: "Alphalogic Techsys Limited (BSE Start-Up)" (2019), lots of ₹1-1.3 lakh.
+SME_GROUPS = {"M", "MT", "MS", "TS"}
 
 
 def url_for(day: dt.date) -> str:
