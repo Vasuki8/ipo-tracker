@@ -103,6 +103,12 @@ def other_new_listings(year: int, new_bse: pd.DataFrame, listings: pd.DataFrame)
             for label, pattern in _OTHER_LISTING_KINDS:
                 if re.search(pattern, text, re.I | re.M):
                     return label, notice["notice"]
+        # A listing notice that never mentions an issue is a company listed elsewhere joining BSE
+        # (M.K. Exim, Satin Creditcare, 2015). Any mention of an issue is left for a look by hand,
+        # in case it is an IPO notice the parser cannot read.
+        if (bse_notices._LISTING_SUBJECT.match(notice["subject"])
+                and not re.search(r"issue price|public issue|initial public|\bIPO\b(?! and other)", notice["content"], re.I)):
+            return "listing without an issue (no price in the notice)", notice["notice"]
         return "other: " + notice["subject"][:60], notice["notice"]
 
     rest[["kind", "notice"]] = [kind(str(c)) for c in rest["symbol"]]
@@ -249,10 +255,11 @@ def report(ipos: pd.DataFrame, new_bse: pd.DataFrame, listings: pd.DataFrame) ->
     print(f"\nAnchor notices: {len(anchored)}; anchor price equals issue price: {int((ratio == 1).sum())}, "
           f"below: {int((ratio < 1).sum())} (anchors pay the difference), above: {int((ratio > 1).sum())}")
     # A price band's cap is at most 120% of its floor, so an anchor price more than 20% away
-    # from the issue price belongs to another offer (Claris Lifesciences relaunched in 2010).
+    # from the issue price belongs to another offer (Claris Lifesciences relaunched in 2010)
+    # or to a band cut after the anchor book (Adlabs, 2015: anchors at 221, issue at 180).
     other_offer = anchored[(ratio > 1.2) | (ratio < 1 / 1.2)]
     if len(other_offer):
-        print("  more than a price band apart (probably an earlier, withdrawn offer):")
+        print("  more than a price band apart (an earlier offer, or a band revised after the anchor book):")
         print(other_offer[["symbol", "anchor_notice", "anchor_price", "notice_issue_price"]].to_string(index=False))
 
     bo = ipos[ipos["listed_on"] == "BSE only"]
