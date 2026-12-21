@@ -66,6 +66,7 @@ def other_new_listings(year: int, new_bse: pd.DataFrame, listings: pd.DataFrame)
             first_notice.setdefault(code, notice)
 
     names = dict(zip(rest["symbol"].astype(str), rest["name"].astype(str).str.strip()))
+    series = dict(zip(rest["symbol"].astype(str), rest["series"].astype(str).str.strip()))
     # BSE also lists second codes of companies already trading, without a notice: "PVR LTD*"
     # (tiny volumes, a few days) or 632215 beside Axis Bank's 532215 (2013). They are recognised
     # by a same-named code trading that day at a close within 10%, or by the main code 100000
@@ -90,7 +91,10 @@ def other_new_listings(year: int, new_bse: pd.DataFrame, listings: pd.DataFrame)
         if notice is None:
             if second_code(code):
                 return "second code of a listed company (by name or code)", ""
-            # "EIHLR", "BAJFINANCER" (75xxxx) trade during that company's rights issue (by name).
+            # "EIHLR", "BAJFINANCER" (75xxxx) trade during that company's rights issue (by name);
+            # since 2020 rights entitlements trade as series R ("GRASIM-RE").
+            if series[code] == "R" or names[code].endswith("-RE"):
+                return "rights entitlements (by series)", ""
             if code.startswith("75") and names[code].endswith("R"):
                 return "rights letters (by name)", ""
             return "no notice names this code", ""
@@ -127,7 +131,10 @@ def run(year: int, letters: bool = True) -> pd.DataFrame:
     listings, anchors = bse_notices.ipo_notices(dt.date(year - 1, 12, 15), dt.date(year, 12, 31))
     listings = listings[pd.to_datetime(listings["listing_date"]).dt.year == year]
     anchors["isin"] = match_anchors(anchors, listings)
-    anchors = anchors.dropna(subset=["isin"]).drop_duplicates("isin")
+    # A follow-up notice may only attach the company's letter (PNC Infratech, 2015): keep the
+    # first notice that gives the anchor shares.
+    anchors = (anchors.dropna(subset=["isin"]).assign(_has=lambda d: d["anchor_shares"].notna())
+               .sort_values("_has", ascending=False, kind="stable").drop_duplicates("isin").drop(columns="_has"))
     # Notices are matched on the issuer part of the ISIN (first 7 characters): our IPO
     # list keeps a company's latest ISIN, which changes after a split (Bajaj Corp, 2010).
     listings["issuer"] = listings["isin"].str[:7]
