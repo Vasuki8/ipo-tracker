@@ -68,17 +68,22 @@ def parse_notice(page: str) -> dict | None:
 
 
 def _get(session: requests.Session, url: str) -> requests.Response:
+    """Fetch a page, retrying dropped connections and server errors but never a refusal."""
     for attempt in range(4):
         try:
             r = session.get(url, timeout=60)
-        except requests.RequestException:
+        except requests.RequestException as exc:
             if attempt == 3:
                 raise
+            reason = type(exc).__name__
         else:
             if r.status_code == 200:
                 return r
-            if r.status_code in REFUSED and attempt == 3:
-                raise SystemExit(f"BSE refused {url} with {r.status_code}; stopping.")
+            reason = r.status_code
+            if r.status_code in REFUSED:
+                # A refusal or rate limit from the site means stop, not retry.
+                raise SystemExit(f"Stopping: BSE refused {url} with {r.status_code}")
+        print(f"  retrying after {reason}: {url}", flush=True)
         time.sleep(5 * 3 ** attempt)
     r.raise_for_status()
     return r

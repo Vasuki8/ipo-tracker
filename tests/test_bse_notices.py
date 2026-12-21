@@ -1,6 +1,9 @@
 """Unit tests for parsing BSE notices. Texts follow real notices from October 2024."""
 import datetime as dt
 
+import pytest
+import requests
+
 from pipeline import bse_notices
 
 LISTING_PAGE = """<table>
@@ -367,3 +370,31 @@ def test_parse_listing_2020_isin_without_no_and_commercial_paper():
     assert bse_notices.parse_listing(_listing(
         "Listing of Commercial Paper of Larsen & Toubro Limited",
         "effective from Wednesday, March 25, 2020 Scrip Code 718627 Market Lot 1 Issue Price Rs. 484692/-")) is None
+
+
+class _FakeSession:
+    """Answers with the given status codes in turn and counts the requests."""
+    def __init__(self, *codes):
+        self.codes, self.calls = list(codes), 0
+
+    def get(self, url, timeout):
+        self.calls += 1
+        r = requests.Response()
+        r.status_code = self.codes.pop(0)
+        return r
+
+
+@pytest.mark.parametrize("code", [403, 429])
+def test_get_stops_at_the_first_refusal(code, monkeypatch):
+    monkeypatch.setattr(bse_notices.time, "sleep", lambda s: None)
+    session = _FakeSession(code, 200)
+    with pytest.raises(SystemExit):
+        bse_notices._get(session, "https://example.invalid/")
+    assert session.calls == 1
+
+
+def test_get_retries_a_server_error(monkeypatch):
+    monkeypatch.setattr(bse_notices.time, "sleep", lambda s: None)
+    session = _FakeSession(503, 200)
+    assert bse_notices._get(session, "https://example.invalid/").status_code == 200
+    assert session.calls == 2
