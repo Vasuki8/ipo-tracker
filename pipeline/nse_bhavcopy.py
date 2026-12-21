@@ -30,6 +30,15 @@ UDIFF_START = dt.date(2024, 7, 8)
 DELAY_S = 0.5
 
 # Series that hold ordinary equity shares (mainboard and SME).
+# Weekend days the exchanges traded on: Diwali sessions, Budget days and system drills. Found from
+# the price files themselves: on the next weekday, most shares' previous close differs from the
+# last close we hold. sessions_missing() repeats that check so a new one is noticed.
+WEEKEND_SESSIONS = {dt.date.fromisoformat(d) for d in (
+    "2010-02-06", "2012-01-07", "2012-03-03", "2012-04-28", "2012-09-08", "2013-05-11", "2013-11-03",
+    "2014-03-22", "2015-02-28", "2016-10-30", "2019-10-27", "2020-02-01", "2020-11-14", "2023-11-12",
+    "2024-01-20", "2024-03-02", "2024-05-18", "2025-02-01")}
+RETRY_MISSING_FOR_DAYS = 10  # a file not there yet may still be published
+
 EQUITY_SERIES = {"EQ", "BE", "BZ", "SM", "ST", "SZ"}
 
 COLUMNS = ["date", "symbol", "series", "isin", "name", "open", "high", "low",
@@ -51,7 +60,7 @@ def path_for(day: dt.date) -> Path:
 
 def fetch_range(start: dt.date, end: dt.date, url_for=None, path_for=None,
                 raw_dir: Path | None = None) -> dict:
-    """Download every weekday in [start, end]. Returns counts by outcome.
+    """Download every weekday and special weekend session in [start, end]. Returns counts by outcome.
 
     url_for/path_for/raw_dir default to NSE; the BSE module passes its own.
     """
@@ -66,7 +75,7 @@ def fetch_range(start: dt.date, end: dt.date, url_for=None, path_for=None,
     day = start
     while day <= end:
         key = day.isoformat()
-        if day.weekday() >= 5:
+        if day.weekday() >= 5 and day not in WEEKEND_SESSIONS:
             day += dt.timedelta(days=1)
             continue
         target = path_for(day)
@@ -94,7 +103,8 @@ def fetch_range(start: dt.date, end: dt.date, url_for=None, path_for=None,
                 counts["downloaded"] += 1
                 break
             if status == 404 or (status == 200 and is_html):
-                manifest[key] = "no_file"
+                if (dt.date.today() - day).days > RETRY_MISSING_FOR_DAYS:
+                    manifest[key] = "no_file"
                 counts["no_file"] += 1
                 break
             if status in (403, 429):
@@ -162,6 +172,17 @@ def load_range(start: dt.date, end: dt.date) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
+def sessions_missing(prices: pd.DataFrame) -> list[pd.Timestamp]:
+    """Days whose previous closes don't match the last closes we hold, which means a trading
+    session between the two is missing. Normally over 95% match; after a gap, under 20% do."""
+    p = prices[prices["series"] == "EQ"].sort_values("date")
+    last = p.groupby("symbol")["close"].shift()
+    known = last.notna()
+    same = (p.loc[known, "prev_close"] - last[known]).abs() < 0.005
+    share = same.groupby(p.loc[known, "date"]).agg(["mean", "size"])
+    return list(share.index[(share["mean"] < 0.7) & (share["size"] >= 100)])
+
+
 def first_seen() -> pd.Series:
     """First day each company (ISIN issuer prefix) appears in any downloaded price file.
 
@@ -169,7 +190,7 @@ def first_seen() -> pd.Series:
     when ISINs start, unless it had stopped trading by then. Cached until the files change.
     """
     files = sorted(RAW_DIR.glob("*/*.zip")) + sorted(RAW_DIR.glob("*/*.csv"))
-    stamp = f"{len(files)} files to {max(f.stem for f in files)}"
+    stamp = f"{len(files)} files, {sum(f.stat().st_size for f in files)} bytes, to {max(f.stem for f in files)}"
     cache = RAW_DIR / "first_seen.csv"
     if cache.exists():
         with cache.open() as fh:

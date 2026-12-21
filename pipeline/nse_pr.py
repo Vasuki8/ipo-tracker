@@ -42,10 +42,15 @@ def path_for(day: dt.date) -> Path:
     return RAW_DIR / f"{day:%Y}" / f"PR{day:%Y%m%d}.zip"
 
 
-def _member(zf: zipfile.ZipFile, prefix: str) -> str | None:
+def _member(zf: zipfile.ZipFile, prefix: str, day: dt.date) -> str | None:
+    """The archive's file with this prefix, if it is for this day. NSE's archive for 2 Jan 2018
+    holds 2 Jan 2019's files; the one for 10 Jan 2013 keeps them in a folder."""
     for name in zf.namelist():
-        if name.lower().startswith(prefix.lower()) and name.lower().endswith(".csv"):
-            return name
+        base = name.rsplit("/", 1)[-1].lower()
+        if base.startswith(prefix.lower()) and base.endswith(".csv"):
+            digits = re.sub(r"\D", "", base)
+            if digits in (f"{day:%d%m%y}", f"{day:%d%m%Y}"):
+                return name
     return None
 
 
@@ -56,11 +61,18 @@ def _days(start: dt.date, end: dt.date):
             yield day
 
 
+# Splits and bonuses NSE's Bc files leave out, found from a price drop our data could not explain.
+EXTRA_ACTIONS = [
+    # Board approval in PR20250211, record date in PR20250320; the share count doubled on 2 Apr 2025.
+    ("SAHAJSOLAR", "2025-04-02", "BONUS 1:1 (from NSE's announcements)", 1.0, 2.0),
+]
+
+
 def load_corporate_actions(start: dt.date, end: dt.date) -> pd.DataFrame:
     frames = []
     for day in _days(start, end):
         with zipfile.ZipFile(path_for(day)) as zf:
-            name = _member(zf, "Bc")
+            name = _member(zf, "Bc", day)
             if name:
                 frames.append(_read_bc(zf.read(name)))
     bc = pd.concat(frames, ignore_index=True)
@@ -68,14 +80,30 @@ def load_corporate_actions(start: dt.date, end: dt.date) -> pd.DataFrame:
         bc[c] = bc[c].str.strip()
     bc["ex_date"] = _parse_ex_date(bc["EX_DT"])
     bc = bc.dropna(subset=["ex_date"]).drop_duplicates(["SYMBOL", "ex_date", "PURPOSE"])
-    bc["factor"] = bc["PURPOSE"].map(share_count_factor)
-    out = bc[bc["factor"].notna()].rename(columns={"SYMBOL": "symbol", "PURPOSE": "purpose"})
-    # The same event repeats across days' files and series (EQ/BE), sometimes
-    # worded differently. Keep each distinct factor once per symbol and
-    # ex-date, so a split and a bonus on the same day both count.
-    out = out.drop_duplicates(["symbol", "ex_date", "factor"])
-    return (out.groupby(["symbol", "ex_date"], as_index=False)
-               .agg(purpose=("purpose", " + ".join), factor=("factor", "prod")))
+    bc = bc.rename(columns={"SYMBOL": "symbol", "PURPOSE": "purpose"})
+    bc[["split", "bonus"]] = [split_and_bonus(p) for p in bc["purpose"]]
+    extra = pd.DataFrame(EXTRA_ACTIONS, columns=["symbol", "ex_date", "purpose", "split", "bonus"])
+    extra["ex_date"] = pd.to_datetime(extra["ex_date"])
+    extra = extra[extra["ex_date"].between(pd.Timestamp(start), pd.Timestamp(end))]
+    return combine_actions(pd.concat([bc[["symbol", "ex_date", "purpose", "split", "bonus"]], extra],
+                                     ignore_index=True))
+
+
+def combine_actions(rows: pd.DataFrame) -> pd.DataFrame:
+    """One factor per symbol and ex-date. The same event repeats across days' files and series
+    (EQ/BE), sometimes worded differently, so a split and a bonus each count once; one of each
+    on the same day both count, even with equal factors."""
+    rows = rows[(rows["split"] != 1) | (rows["bonus"] != 1)]
+    def combine(g: pd.DataFrame) -> pd.Series:
+        splits, bonuses = set(g["split"]) - {1.0}, set(g["bonus"]) - {1.0}
+        if len(splits) > 1 or len(bonuses) > 1:
+            print(f"  {g.name[0]} {g.name[1]:%Y-%m-%d}: conflicting records {sorted(set(g['purpose']))}, using the last")
+        split = next((x for x in reversed(g["split"].tolist()) if x != 1), 1.0)
+        bonus = next((x for x in reversed(g["bonus"].tolist()) if x != 1), 1.0)
+        return pd.Series({"purpose": " + ".join(dict.fromkeys(g["purpose"])), "factor": split * bonus})
+    if rows.empty:
+        return pd.DataFrame(columns=["symbol", "ex_date", "purpose", "factor"])
+    return rows.groupby(["symbol", "ex_date"])[["purpose", "split", "bonus"]].apply(combine).reset_index()
 
 
 def _parse_ex_date(text: pd.Series) -> pd.Series:
@@ -106,37 +134,52 @@ def _read_bc(raw: bytes) -> pd.DataFrame:
 
 
 _NUM = r"(\d+(?:\.\d+)?)"
-SPLIT_RE = re.compile(r"(?:SPLIT|SPLT|SUB-?DIVISION|CONSOLIDATION|CONSOLDTN)\D*?" + _NUM + r"\D+?" + _NUM)
-BONUS_RE = re.compile(r"BONUS\s*" + _NUM + r"\s*:\s*" + _NUM)
+# "FV SPLIT RS.10 TO RS.2", "SPL RS10TORE1", "FV-SPTLRS10TORS2", "STK SPT10 TO1", "SUB DIV FRM RS 10
+# TO RS 2". "SPL" is also a special dividend ("SPL RS65"), so the short forms need the "TO".
+SPLIT_RE = re.compile(r"(?:SPLIT|SPLT|SUB-?DIVISION|CONSOLIDATION|CONSOLDTN)[^\d/+]*?" + _NUM + r"\D+?" + _NUM
+                      + r"|(?:SPL|SPTL|SPT|SUB[- ]?DIV)[^\d/+]*?" + _NUM + r"\D*?TO\D*?" + _NUM)
+# "BONUS 1:1", "BONUS - 3:1", "BONUS @ 1:1", "BONUS ISSUE 1 : 1", "BON1:1". Not bonus debentures or
+# preference shares ("BONUS DEB 1:1", "BONUS NCRPS1:10"), which don't change the share count.
+BONUS_RE = re.compile(r"\bBON(?:US)?(?:\s+ISSUE)?\s*[-:@]?\s*" + _NUM + r"\s*:\s*" + _NUM)
 
 
-def share_count_factor(purpose: str) -> float | None:
-    """How many shares one pre-event share becomes. None if not a split/bonus.
+def split_and_bonus(purpose: str) -> tuple[float, float]:
+    """How many shares one share becomes through a split, and through a bonus (1.0 = neither).
 
-    "FV SPLIT RS.10 TO RS.2" -> 5.0; "BONUS 1:1" -> 2.0; "BONUS 1:2" -> 1.5
-    (BONUS a:b means a new shares for every b held).
+    "FV SPLIT RS.10 TO RS.2" -> (5, 1); "BONUS 1:2" -> (1, 1.5), as BONUS a:b means a new
+    shares for every b held.
     """
     text = str(purpose).upper()
-    factor = 1.0
+    split = bonus = 1.0
     m = SPLIT_RE.search(text)
-    if m:
-        old_fv, new_fv = float(m.group(1)), float(m.group(2))
+    if m and not re.search(r"WRNT|WARRANT", text):  # "SPLIT- 5 WRNT : 1 WRNT" splits a warrant
+        old_fv, new_fv = (float(x) for x in m.groups() if x is not None)
         if old_fv > 0 and new_fv > 0:
-            factor *= old_fv / new_fv
+            split = old_fv / new_fv
     m = BONUS_RE.search(text)
     if m:
         new, held = float(m.group(1)), float(m.group(2))
         if held > 0:
-            factor *= (new + held) / held
-    return None if factor == 1.0 else factor
+            bonus = (new + held) / held
+    return split, bonus
+
+
+def share_count_factor(purpose: str) -> float | None:
+    """The combined factor, or None if the purpose is neither a split nor a bonus."""
+    split, bonus = split_and_bonus(purpose)
+    return None if split * bonus == 1.0 else split * bonus
 
 
 def load_index_closes(start: dt.date, end: dt.date) -> pd.DataFrame:
-    rows = []
+    """Index closes by day. A day whose archive is unusable takes its close from the next day's
+    "previous close", and so does the day before the first file (JSW Energy listed on it)."""
+    rows, unusable = [], []
     for day in _days(start, end):
         with zipfile.ZipFile(path_for(day)) as zf:
-            name = _member(zf, "Pd")
+            name = _member(zf, "Pd", day)
             if not name:
+                print(f"  no index file for {day} in NSE's archive of that day")
+                unusable.append(day)
                 continue
             # A few 2018-19 files are not UTF-8.
             pd_file = pd.read_csv(io.BytesIO(zf.read(name)), dtype=str, encoding="latin-1")
@@ -145,10 +188,19 @@ def load_index_closes(start: dt.date, end: dt.date) -> pd.DataFrame:
         for _, r in idx.iterrows():
             code = INDEX_CODES.get(str(r["SECURITY"]).strip())
             if code:
-                rows.append({"date": pd.Timestamp(day), "index": code,
-                             "close": float(r["CLOSE_PRICE"])})
+                rows.append({"date": pd.Timestamp(day), "index": code, "close": float(r["CLOSE_PRICE"]),
+                             "prev": float(r["PREV_CL_PR"])})
     out = pd.DataFrame(rows).drop_duplicates(["date", "index"])
-    return out.pivot(index="date", columns="index", values="close").sort_index()
+    closes = out.pivot(index="date", columns="index", values="close")
+    prevs = out.pivot(index="date", columns="index", values="prev")
+    fill = {prevs.index[0] - pd.Timedelta(days=1): prevs.iloc[0]} if len(prevs) else {}
+    for day in map(pd.Timestamp, unusable):
+        later = prevs[prevs.index > day]
+        if len(later):
+            fill[day] = later.iloc[0]
+    if fill:
+        closes = pd.concat([closes, pd.DataFrame(fill).T])
+    return closes.rename_axis("date").sort_index()
 
 
 def load_sme_prices(start: dt.date, end: dt.date) -> pd.DataFrame:
@@ -157,7 +209,7 @@ def load_sme_prices(start: dt.date, end: dt.date) -> pd.DataFrame:
     frames = []
     for day in _days(start, end):
         with zipfile.ZipFile(path_for(day)) as zf:
-            name = _member(zf, "Pd")
+            name = _member(zf, "Pd", day)
             if not name:
                 continue
             pd_file = pd.read_csv(io.BytesIO(zf.read(name)), dtype=str, encoding="latin-1")
