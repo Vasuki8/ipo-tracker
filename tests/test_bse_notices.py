@@ -310,3 +310,37 @@ def test_parse_listing_2016_long_categories_and_price_typo():
         "ISIN No. INE594H01019 Issue Price: QIB ,NII, RII and Anchor Investor – Rs.10 /- per Equity Share "
         "(Face Value of Rs.10/- and premium of Rs. 436/-)"))
     assert row["issue_price"] == 446.0
+
+
+def test_parse_listing_2017_variants():
+    # Avenue Supermarts, Mar 2017: a space inside the day ("March 2 1 , 2017").
+    row = bse_notices.parse_listing(_listing(
+        "Listing of Equity Shares of Avenue Supermarts Limited",
+        "effective from Tuesday , March 2 1 , 2017, the Equity Shares of Avenue Supermarts Limited shall be listed "
+        "ISIN No. INE192R01011 Issue Price: Rs. 299/- per share"))
+    assert row["listing_date"] == dt.date(2017, 3, 21)
+    # Trident Texofab, Oct 2017: numeric allotment date and "with Premium".
+    row = bse_notices.parse_listing(_listing(
+        "Listing of Equity Shares of Trident Texofab Limited",
+        "ISIN No. INE071Y01013 Issue Price: Rs.30/- per share (Face Value of Rs.10/- with Premium of Rs.20/-) "
+        "Date of Allotment in the public issue: 29/09/2017 1. Trading Members"))
+    assert (row["issue_price"], row["allotment_date"]) == (30.0, dt.date(2017, 9, 29))
+    # Matrimony.com, Sep 2017: asterisks in the investor categories.
+    row = bse_notices.parse_listing(_listing(
+        "Listing of Equity Shares of Matrimony.com Limited",
+        "ISIN No. INE866R01028 Issue Price: QIB ,NII, RII*, Employee* and Anchor Investor – Rs.985/- per Equity "
+        "Share (Face Value of Rs. 5/- and premium of Rs. 980/-)"))
+    assert row["issue_price"] == 985.0
+
+
+def test_parse_anchor_2017_revision_and_trusts():
+    notice = {"notice": "x", "attachments": [],
+              "subject": "Public Issue of Indian Energy Exchange Limited - Revise Allocation to Anchor Investors",
+              "content": "As per the revised allocation, 11 Als have subscribed to 7,89,120 equity shares at "
+                         "Rs. 1,650/- per equity share."}
+    row = bse_notices.parse_anchor(notice)
+    assert (row["anchor_shares"], row["anchor_price"]) == (789120.0, 1650.0)
+    for subject in ["Public Issue of IRB InvIT Fund - Allocation to Anchor Investors",
+                    "Public Issue of India Grid Trust - Allocation to Anchor Investors",
+                    "Public Issue of BHARAT HIGHWAYS INVIT-Allocation to Anchor Investors"]:
+        assert bse_notices.parse_anchor({**notice, "subject": subject}) is None, subject

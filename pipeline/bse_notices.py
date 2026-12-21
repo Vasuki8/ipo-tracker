@@ -155,11 +155,15 @@ _NOT_AN_IPO_SUBJECT = re.compile(
     r"|\bunits\b|\bETF\b"  # "Listing of additional units of IDBI Gold ETF" (2011)
     r"|roll\s?-?over|\bFMP\b|fixed maturity|\bfund\b", re.I)  # "Listing of Roll Over of TATA MF FMP ..." (2014)
 _POSTPONED_SUBJECT = re.compile(r"^Postponement in Listing of (?:Equity Shares of )?(.+?)\.?$", re.I)
-_ANCHOR_SUBJECT = re.compile(r"\b(Public Issue|IPO|FPO) of (.+?)\s*[-–]+\s*Allocation to Anchor\b", re.I)
+_ANCHOR_SUBJECT = re.compile(r"\b(Public Issue|IPO|FPO) of (.+?)\s*[-–]+\s*(?:Revised?\s+)?Allocation to Anchor\b", re.I)
+# Infrastructure and real estate investment trusts also have anchor books (IRB InvIT Fund,
+# India Grid Trust, 2017); they are not company IPOs.
+_TRUST = re.compile(r"\b(?:InvIT|REIT|Trust|Fund)\s*$", re.I)
 # BSE's pages sometimes break words with a space ("Tues day", "202 4"), so a
 # date allows spaces inside the weekday, the month and the year.
-# 2010 notices also write "May 21 st 2010" and leave out commas.
-_DATE = r"([A-Za-z][A-Za-z ]*?)\s+(\d{1,2})\s*(?:st|nd|rd|th)?\s*,?\s*(\d[\d ]{2,4}?\d)\b"
+# 2010 notices also write "May 21 st 2010" and leave out commas; 2017 has "March 2 1 , 2017"
+# and allotment dates as "29/09/2017".
+_DATE = r"([A-Za-z][A-Za-z ]*?)\s+(\d(?:\s?\d)?)\s*(?:st|nd|rd|th)?\s*,?\s*(\d[\d ]{2,4}?\d)\b"
 _DATE_DAY_FIRST = r"(\d{1,2})\s*(?:st|nd|rd|th)?\s+([A-Za-z]+)\s*,?\s*(\d[\d ]{2,4}?\d)\b"
 
 
@@ -175,6 +179,12 @@ def _search(pattern: str, text: str) -> str | None:
 def _date_after(label: str, text: str) -> dt.date | None:
     """The date right after a label, written month first ("January 5, 2010") or,
     in some 2010 notices, day first ("25 th August, 2010")."""
+    m = re.search(label + r"\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b", text, re.I)
+    if m:
+        try:
+            return dt.date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+        except ValueError:
+            return None
     for pattern, order in ((_DATE, (0, 1, 2)), (_DATE_DAY_FIRST, (1, 0, 2))):
         m = re.search(label + r"\s*" + pattern, text, re.I)
         if not m:
@@ -200,13 +210,14 @@ def parse_listing(notice: dict) -> dict | None:
     # "Issue Price: QIB, HNI, Retail & L&T Shareholders - Rs. 52/-" (L&T Finance Holdings, 2011),
     # "Issue Price: QIB, HNI, Anchor Rs.135/- Retail Shareholders - Rs.129/-" (Tree House, 2011).
     # "QIB ,NII, RII, Eligible ICICI Bank Shareholders and Anchor Investor – Rs.334" (ICICI Prudential
-    # Life, 2016) needs the long limit; the class has no digits or dots, so it can't run past the price.
-    price = _search(r"Issue Price(?: for the current Public issue)?\s*:?\s*(?:[A-Za-z&,/ ]{1,120}?\s*[-:–]?\s*)?"
+    # Life, 2016) needs the long limit, and "RII*, Employee*" (2017) the asterisk; the class has no
+    # digits or dots, so it can't run past the price.
+    price = _search(r"Issue Price(?: for the current Public issue)?\s*:?\s*(?:[A-Za-z&,/ *]{1,120}?\s*[-:–]?\s*)?"
                     r"Rs\.?\s*([\d,]+(?:\.\d+)?)", text)
     # Most notices also split the price into face value and premium. The two agree in 402 of 403
     # notices from 2010-2016 and 2024; Thyrocare's (2016) says "Rs.10 /- per Equity Share (Face
     # Value of Rs.10/- and premium of Rs. 436/-)", and 446 is right, so the split wins.
-    split = re.search(r"Face Value of Rs\.?\s*([\d.]+?)\.?\s*/?-?\s*(?:each\s*)?and (?:a\s*)?premium of R[se]\.?\s*"
+    split = re.search(r"Face Value of Rs\.?\s*([\d.]+?)\.?\s*/?-?\s*(?:each\s*)?(?:and|with) (?:a\s*)?premium of R[se]\.?\s*"
                       r"([\d,]+(?:\.\d+)?)", text, re.I)
     if price is not None and split:
         total = float(split.group(1)) + float(split.group(2).replace(",", ""))
@@ -252,13 +263,14 @@ def parse_listing(notice: dict) -> dict | None:
 def parse_anchor(notice: dict) -> dict | None:
     """Anchor allocation from a notice, or None for any other notice."""
     m = _ANCHOR_SUBJECT.search(notice["subject"])
-    if not m or m.group(1).upper() == "FPO":
+    if not m or m.group(1).upper() == "FPO" or _TRUST.search(m.group(2).strip()):
         return None
     text = notice["content"]
     return {
         "company": m.group(2).strip(),
         "notice": notice["notice"],
-        "anchor_shares": _num(_search(r"([\d,]+)\s*e\s?quity\s+shares\s+have\s+been\s+subscribed", text)),
+        "anchor_shares": _num(_search(r"([\d,]+)\s*e\s?quity\s+shares\s+have\s+been\s+subscribed", text)
+                              or _search(r"subscribed to\s*([\d,]+)\s*e\s?quity\s+shares", text)),
         "anchor_price": _num(_search(r"subscribed[^.]*?at\s*Rs\.?\s*([\d,]+(?:\.\d+)?)", text)),
         "letter_url": next((a["url"] for a in notice["attachments"]), None),
     }

@@ -144,10 +144,10 @@ def run(year: int, letters: bool = True) -> pd.DataFrame:
     listings, anchors = bse_notices.ipo_notices(dt.date(year - 1, 12, 15), dt.date(year, 12, 31))
     listings = listings[pd.to_datetime(listings["listing_date"]).dt.year == year]
     anchors["isin"] = match_anchors(anchors, listings)
-    # A follow-up notice may only attach the company's letter (PNC Infratech, 2015): keep the
-    # first notice that gives the anchor shares.
+    # Keep the latest notice that gives the anchor shares: a follow-up may only attach the
+    # company's letter (PNC Infratech, 2015), and a revision replaces the figures (IEX, 2017).
     anchors = (anchors.dropna(subset=["isin"]).assign(_has=lambda d: d["anchor_shares"].notna())
-               .sort_values("_has", ascending=False, kind="stable").drop_duplicates("isin").drop(columns="_has"))
+               .sort_values("_has", kind="stable").drop_duplicates("isin", keep="last").drop(columns="_has"))
     # Notices are matched on the issuer part of the ISIN (first 7 characters): our IPO
     # list keeps a company's latest ISIN, which changes after a split (Bajaj Corp, 2010).
     listings["issuer"] = listings["isin"].str[:7]
