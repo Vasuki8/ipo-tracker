@@ -342,5 +342,6 @@ def test_parse_anchor_2017_revision_and_trusts():
     assert (row["anchor_shares"], row["anchor_price"]) == (789120.0, 1650.0)
     for subject in ["Public Issue of IRB InvIT Fund - Allocation to Anchor Investors",
                     "Public Issue of India Grid Trust - Allocation to Anchor Investors",
-                    "Public Issue of BHARAT HIGHWAYS INVIT-Allocation to Anchor Investors"]:
+                    "Public Issue of BHARAT HIGHWAYS INVIT-Allocation to Anchor Investors",
+                    "Public Issue of Embassy Office Parks REIT (the “Embassy REIT”)- Allocation to Anchor Investors"]:
         assert bse_notices.parse_anchor({**notice, "subject": subject}) is None, subject

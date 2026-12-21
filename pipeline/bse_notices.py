@@ -158,7 +158,8 @@ _POSTPONED_SUBJECT = re.compile(r"^Postponement in Listing of (?:Equity Shares o
 _ANCHOR_SUBJECT = re.compile(r"\b(Public Issue|IPO|FPO) of (.+?)\s*[-–]+\s*(?:Revised?\s+)?Allocation to Anchor\b", re.I)
 # Infrastructure and real estate investment trusts also have anchor books (IRB InvIT Fund,
 # India Grid Trust, 2017); they are not company IPOs.
-_TRUST = re.compile(r"\b(?:InvIT|REIT|Trust|Fund)\s*$", re.I)
+# "Embassy Office Parks REIT (the "Embassy REIT")" (2019) puts the word before a parenthesis.
+_TRUST = re.compile(r"\b(?:InvIT|REIT)\b|\b(?:Trust|Fund)\s*$", re.I)
 # BSE's pages sometimes break words with a space ("Tues day", "202 4"), so a
 # date allows spaces inside the weekday, the month and the year.
 # 2010 notices also write "May 21 st 2010" and leave out commas; 2017 has "March 2 1 , 2017"
