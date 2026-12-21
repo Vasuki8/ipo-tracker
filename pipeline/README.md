@@ -10,7 +10,7 @@ See `docs/data-test-findings.md` for what was tested and what was found.
 | `nse_bhavcopy.py` | `nsearchives.nseindia.com` daily price files | Every NSE-traded share, every day, back to at least 1995. On a company's first day, "previous close" = issue price. |
 | `nse_pr.py` | `nsearchives.nseindia.com` daily "PR" archive | Corporate actions (splits, bonuses, with ex-dates) and index closes. Only from January 2010. |
 | `bse_bhavcopy.py` | `www.bseindia.com/download/BhavCopy/Equity/` | Every BSE-traded share, every day. New listings show a previous close of 0 (no issue price). |
-| `bse_notices.py` | `www.bseindia.com` notices, one page per notice number (e.g. `20241014-51`) | Listing notices (issue price, ISIN, scrip code, lot size for SME, allotment date) and anchor allocation notices with the company's letter. Pages are saved per day, so a stopped run resumes. Stops on a 403 or 429 instead of retrying. |
+| `bse_notices.py` | `www.bseindia.com` notices, one page per notice number (e.g. `20241014-51`) | Listing notices (issue price, ISIN, scrip code, lot size for SME, allotment date) and anchor allocation notices with the company's letter. Pages are saved per day, so a stopped run resumes. Stops at the first 403 or 429. Dropped connections and server errors are retried, and each retry is logged. |
 | `notice_coverage.py` | The above, matched to the year's IPO list | How many IPOs have a listing notice, an anchor notice and named lead managers, and whether the notices agree with the price files. Needs `pdftotext` (poppler-utils) for the letters. |
 | `checks.py` | NSE's `EQUITY_L.csv` / `SME_EQUITY_L.csv` | Today's listed companies with listing dates. Used to exclude older listings that look new, and for cross-checking. |
 
@@ -37,6 +37,12 @@ python -m pipeline.nse_pr fetch --start 2009-12-01 --end 2011-12-31
 python -m pipeline.bse_bhavcopy fetch --start 2009-12-01 --end 2010-12-31
 ```
 
+BSE notices start mid-December of the year before, because anchor allocations for early-January listings are announced then. A year takes about 4½ hours. Download them before running `listings`, which takes IPO status and issue price from them; it says so if any day is missing.
+
+```bash
+python -m pipeline.bse_notices fetch --start 2009-12-15 --end 2010-12-31
+```
+
 ```bash
 python -m pipeline.listings --year 2010
 ```
@@ -45,20 +51,14 @@ python -m pipeline.listings --year 2010
 python -m pipeline.checks --year 2010
 ```
 
-BSE notices start mid-December of the year before, because anchor allocations for early-January listings are announced then. A year takes about 4½ hours.
-
 ```bash
-python -m pipeline.bse_notices fetch --start 2023-12-15 --end 2024-12-31
-```
-
-```bash
-python -m pipeline.notice_coverage --year 2024
+python -m pipeline.notice_coverage --year 2010
 # --no-letters skips downloading anchor letters, e.g. while a notice download is running
 ```
 
 Downloads go to `data/raw/` (not committed). Results go to `data/work/`:
 
-- `nse_ipos_<year>.csv`: likely IPOs with issue price, listing-day prices, returns at +30/+90/+180/+365 days, and Nifty 50 / Nifty 500 returns over the same periods. A `note_` column marks a return that uses a stale last trade or spans a price gap no split or bonus explains
+- `nse_ipos_<year>.csv`: IPOs with issue price, listing-day prices, what the IPO status rests on (`ipo_basis`: a BSE notice, or NSE's price files alone), what NSE's files say by themselves (`nse_base_price`, `nse_first_trade`), returns at +30/+90/+180/+365 days, and Nifty 50 / Nifty 500 returns over the same periods. A `note_` column marks a return that uses a stale last trade or spans a price gap no split or bonus explains
 - `nse_all_new_companies_<year>.csv`: every new company, with the reason it was or wasn't counted as an IPO
 - `nse_ipo_corporate_actions_<year>.csv`: splits and bonuses applied, with the observed price ratio as a check
 - `bse_notice_coverage_<year>.csv`: one row per IPO (NSE IPOs plus BSE-only issues) with the notices' issue price, listing date, lot size, anchor shares and price, and lead managers where the letter names them

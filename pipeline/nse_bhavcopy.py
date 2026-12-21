@@ -162,6 +162,43 @@ def load_range(start: dt.date, end: dt.date) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)
 
 
+def first_seen() -> pd.Series:
+    """First day each company (ISIN issuer prefix) appears in any downloaded price file.
+
+    Files before 22 Jun 2011 have no ISIN; a symbol there is given the ISIN it carries
+    when ISINs start, unless it had stopped trading by then. Cached until the files change.
+    """
+    files = sorted(RAW_DIR.glob("*/*.zip")) + sorted(RAW_DIR.glob("*/*.csv"))
+    stamp = f"{len(files)} files to {max(f.stem for f in files)}"
+    cache = RAW_DIR / "first_seen.csv"
+    if cache.exists():
+        with cache.open() as fh:
+            if fh.readline().strip() == f"# {stamp}":
+                out = pd.read_csv(fh, parse_dates=["first_seen"])
+                return out.set_index("issuer")["first_seen"]
+    by_issuer: dict[str, pd.Timestamp] = {}
+    by_symbol: dict[str, pd.Timestamp] = {}
+    isins_start = None
+    for day in sorted(dt.datetime.strptime(f.stem, "%Y%m%d").date() for f in files):
+        df = load_day(day)
+        if df is None or not len(df):
+            continue
+        has_isin = df["isin"].notna()
+        if not has_isin.any():
+            for symbol in df["symbol"]:
+                by_symbol.setdefault(symbol, pd.Timestamp(day))
+            continue
+        isins_start = isins_start or day
+        for symbol, isin in zip(df["symbol"][has_isin], df["isin"][has_isin]):
+            seen = by_symbol.pop(symbol, None) if (day - isins_start).days <= 60 else None
+            by_issuer.setdefault(isin[:7], seen or pd.Timestamp(day))
+    out = pd.Series(by_issuer, name="first_seen").rename_axis("issuer")
+    with cache.open("w") as fh:
+        fh.write(f"# {stamp}\n")
+        out.reset_index().to_csv(fh, index=False)
+    return out
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)

@@ -151,6 +151,28 @@ def load_index_closes(start: dt.date, end: dt.date) -> pd.DataFrame:
     return out.pivot(index="date", columns="index", values="close").sort_index()
 
 
+def load_sme_prices(start: dt.date, end: dt.date) -> pd.DataFrame:
+    """SME rows from the Pd files, in nse_bhavcopy's columns. NSE's daily price files left SME
+    shares out until 2 Nov 2012, which hides Thejo Engineering's listing (18 Sep 2012)."""
+    frames = []
+    for day in _days(start, end):
+        with zipfile.ZipFile(path_for(day)) as zf:
+            name = _member(zf, "Pd")
+            if not name:
+                continue
+            pd_file = pd.read_csv(io.BytesIO(zf.read(name)), dtype=str, encoding="latin-1")
+        pd_file.columns = [c.strip() for c in pd_file.columns]
+        rows = pd_file[pd_file["SERIES"].str.strip().isin(["SM", "ST", "SZ"])]
+        df = pd.DataFrame({"date": pd.Timestamp(day), "symbol": rows["SYMBOL"].str.strip(),
+                           "series": rows["SERIES"].str.strip(), "isin": pd.NA,
+                           "name": rows["SECURITY"].str.strip()})
+        for col, source in {"open": "OPEN_PRICE", "high": "HIGH_PRICE", "low": "LOW_PRICE", "close": "CLOSE_PRICE",
+                            "prev_close": "PREV_CL_PR", "volume": "NET_TRDQTY", "value": "NET_TRDVAL"}.items():
+            df[col] = pd.to_numeric(rows[source].str.strip(), errors="coerce")
+        frames.append(df)
+    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)

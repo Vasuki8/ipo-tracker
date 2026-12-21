@@ -8,6 +8,9 @@ What this tests:
   * Splits and bonuses come from NSE's corporate-action records (see
     nse_pr.py), because NSE did not adjust the previous close for them and a
     split changes the ISIN.
+  * BSE publishes a listing notice for every IPO it lists. Where one exists it
+    decides that a listing is an IPO, and at what price: the price files alone
+    confuse IPOs with demergers and miss thinly traded ones (apply_notices).
 
 Usage:
   python -m pipeline.listings --year 2010
@@ -22,7 +25,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from pipeline import bse_bhavcopy, checks, nse_bhavcopy, nse_pr
+from pipeline import bse_bhavcopy, bse_notices, checks, nse_bhavcopy, nse_pr
 
 WORK_DIR = Path(__file__).resolve().parent.parent / "data" / "work"
 SME_SERIES = {"SM", "ST", "SZ"}
@@ -42,6 +45,12 @@ MIN_LISTING_VOLUME = {"Mainboard": 500_000, "SME": 1_000}
 REVIEW_IF_GAIN_BELOW = -40.0
 REVIEW_IF_GAIN_ABOVE = 300.0
 RIGHTS_ENTITLEMENT = r"-RE\d*$"          # e.g. SADHNAN-RE, NGIL-RE2
+NOTICE_MATCH_DAYS = (-3, 10)  # NSE's first trade minus the notice's listing date (CAMS: 4 days later)
+SME_IN_PRICE_FILES_FROM = dt.date(2012, 11, 2)
+# Bonus shares given to IPO allottees before trading began, as shares held per share bought.
+# Vaswani Industries (2011): the tribunal (SAT) let it list after a 1-for-4 bonus to allottees
+# only (BSE notices 20110919-31 and 20110923-13).
+PRE_LISTING_BONUS = {"INE590L": 1.25}
 FUND_NAME = r"(?:AMC|AML)\s*-|\bETF\b|\bBEES\b|MUTUAL FUND"  # e.g. "TATAAML-TATAGOLD"
 
 
@@ -145,6 +154,67 @@ def classify(new: pd.DataFrame) -> pd.DataFrame:
     return new
 
 
+# ------------------------------------------------------------ BSE notices
+
+def ipo_listing_notices(year: int) -> tuple[pd.DataFrame, bool]:
+    """BSE's IPO listing notices for a year, and whether every day's notices are downloaded."""
+    start, end = dt.date(year - 1, 12, 15), dt.date(year, 12, 31)
+    days = (start + dt.timedelta(days=i) for i in range((end - start).days + 1))
+    complete = all(bse_notices.path_for(d).exists() for d in days)
+    notices, _ = bse_notices.ipo_notices(start, end)
+    notices = notices.dropna(subset=["isin", "listing_date"])
+    return notices.assign(issuer=notices["isin"].str[:7],
+                          listing_date=pd.to_datetime(notices["listing_date"])), complete
+
+
+def apply_notices(new: pd.DataFrame, notices: pd.DataFrame, bse: pd.DataFrame, complete: bool) -> pd.DataFrame:
+    """Let BSE's IPO listing notices settle what is an IPO, and its issue price.
+
+    With a notice it is an IPO, whatever the price-file rules said. Without one, a mainboard
+    share that started on BSE the same day is not: it is a demerger or another kind of
+    listing (Lasa Supergenerics, 2017). That second rule needs a complete set of notices.
+    Listings NSE has alone (BSE Ltd and CDSL, 2017; NSE Emerge) have no notice and keep the
+    price-file rules.
+
+    The price files' own values stay in nse_base_price and nse_first_trade. They differ from
+    the notice when NSE set its first price some other way (AU Small Finance Bank, 2017:
+    pre-open price 525, issue price 358) or began trading later than BSE (CAMS, 2020).
+    """
+    new = new.copy()
+    new["nse_base_price"], new["nse_first_trade"] = new["issue_price"], new["listing_date"]
+    new["ipo_basis"] = np.where(new["likely_ipo"], "NSE price files", "")
+    new["notice"] = pd.Series(pd.NA, index=new.index, dtype="string")
+    new["held_per_share_bought"] = 1.0
+    issuer = new["isin"].str[:7]
+    by_issuer = dict(tuple(notices.groupby("issuer")))
+    first_bse = bse.sort_values("date").drop_duplicates("symbol").set_index("symbol")
+    for i in new.index:
+        found = by_issuer.get(issuer[i])
+        if found is not None:
+            days = (new.at[i, "nse_first_trade"] - found["listing_date"]).dt.days
+            found = found[days.between(*NOTICE_MATCH_DAYS)]  # a held-up listing can have two notices
+        if found is not None and len(found):
+            notice = found.iloc[-1]
+            new.at[i, "likely_ipo"], new.at[i, "needs_review"] = True, False
+            new.at[i, "not_ipo_reasons"] = ""
+            new.at[i, "ipo_basis"], new.at[i, "notice"] = "BSE IPO notice", notice["notice"]
+            new.at[i, "issue_price"] = notice["issue_price"]
+            new.at[i, "held_per_share_bought"] = PRE_LISTING_BONUS.get(issuer[i], 1.0)
+            code = notice["scrip_code"]
+            if (notice["listing_date"] < new.at[i, "nse_first_trade"] and code in first_bse.index
+                    and first_bse.at[code, "date"] == notice["listing_date"]):
+                new.at[i, "listing_date"] = notice["listing_date"]
+                for ours, theirs in {"listing_open": "open", "listing_high": "high", "listing_low": "low",
+                                     "listing_close": "close", "listing_volume": "volume"}.items():
+                    new.at[i, ours] = first_bse.at[code, theirs]
+        elif (complete and new.at[i, "board"] == "Mainboard" and new.at[i, "likely_ipo"]
+              and str(new.at[i, "bse_status"]).startswith("new on BSE")):
+            new.at[i, "likely_ipo"], new.at[i, "needs_review"] = False, False
+            new.at[i, "not_ipo_reasons"], new.at[i, "ipo_basis"] = "no BSE IPO notice", ""
+    new["listing_gain_pct"] = (new["listing_close"] * new["held_per_share_bought"] / new["issue_price"] - 1) * 100
+    return new
+
+
 # ------------------------------------------------------- BSE confirmation
 
 def confirm_on_bse(listings: pd.DataFrame, bse: pd.DataFrame, isin_map: pd.Series | None = None) -> pd.Series:
@@ -240,7 +310,7 @@ def returns_after_listing(prices: pd.DataFrame, listings: pd.DataFrame,
             last = upto.iloc[-1]
             ev = company_events[row.company]
             factor = ev[(ev["ex_date"] > row.listing_date) & (ev["ex_date"] <= last["date"])]["factor"].prod()
-            rets.append((last["close"] * factor / row.issue_price - 1) * 100)
+            rets.append((last["close"] * factor * row.held_per_share_bought / row.issue_price - 1) * 100)
             stale = (target - last["date"]).days
             note = [f"last trade {stale}d before"] if stale > STALE_AFTER_DAYS else []
             gaps = company_gaps[row.company]
@@ -265,6 +335,9 @@ def returns_after_listing(prices: pd.DataFrame, listings: pd.DataFrame,
 def run(year: int) -> pd.DataFrame:
     start, end = dt.date(year - 1, 12, 1), dt.date(year + 1, 12, 31)
     prices = nse_bhavcopy.load_range(start, end)
+    if start < SME_IN_PRICE_FILES_FROM:
+        prices = pd.concat([prices, nse_pr.load_sme_prices(start, SME_IN_PRICE_FILES_FROM - dt.timedelta(days=1))],
+                           ignore_index=True)
     prices["key"] = key_column(prices)
     prices["company"] = prices["key"].map(link_companies(prices))
     actions = nse_pr.load_corporate_actions(start, end)
@@ -282,6 +355,16 @@ def run(year: int) -> pd.DataFrame:
     listed_earlier = new["isin"].map(master) < new["listing_date"] - pd.Timedelta(days=7)
     new.loc[listed_earlier, "likely_ipo"] = False
     new.loc[listed_earlier, "not_ipo_reasons"] = "listed on NSE earlier (NSE master list)"
+    # The master list shows the date of a company's current board, so it misses a thinly traded
+    # SME share that has since moved to the main board (OPAL looked new in 2017, 2018 and 2019).
+    traded_earlier = new["isin"].str[:7].map(nse_bhavcopy.first_seen()) < new["listing_date"]
+    new.loc[traded_earlier, "likely_ipo"] = False
+    new.loc[traded_earlier, "not_ipo_reasons"] = "traded on NSE earlier (price files)"
+    new.loc[~new["likely_ipo"], "needs_review"] = False
+    notices, complete = ipo_listing_notices(year)
+    if not complete:
+        print(f"BSE notices for {year} are not all downloaded: demergers may be counted as IPOs")
+    new = apply_notices(new, notices, bse, complete)
     result, applied = returns_after_listing(prices, new[new["likely_ipo"]], actions, indices)
 
     WORK_DIR.mkdir(parents=True, exist_ok=True)
@@ -296,7 +379,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--year", type=int, required=True)
     args = parser.parse_args(argv)
     res = run(args.year)
-    print(res.groupby(["board", "needs_review", "bse_status"]).size().to_string())
+    print(res.groupby(["board", "ipo_basis", "needs_review"]).size().to_string())
 
 
 if __name__ == "__main__":

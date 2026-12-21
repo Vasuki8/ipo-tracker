@@ -160,17 +160,18 @@ def run(year: int, letters: bool = True) -> pd.DataFrame:
     listings["issuer"] = listings["isin"].str[:7]
     anchors["issuer"] = anchors["isin"].str[:7]
 
-    ours = pd.read_csv(WORK_DIR / f"nse_ipos_{year}.csv", parse_dates=["listing_date"])
-    # Rows flagged for review are kept: a BSE IPO notice confirms them.
+    # listings.py takes IPO status and issue price from these notices, so the checks below compare
+    # against what NSE's price files say on their own (nse_base_price, nse_first_trade).
+    ours = pd.read_csv(WORK_DIR / f"nse_ipos_{year}.csv", parse_dates=["listing_date", "nse_first_trade"])
     ours = ours[ours["likely_ipo"]].assign(issuer=lambda d: d["isin"].str[:7])
-    excluded = pd.read_csv(WORK_DIR / f"nse_all_new_companies_{year}.csv")
+    excluded = pd.read_csv(WORK_DIR / f"nse_all_new_companies_{year}.csv", parse_dates=["nse_first_trade"])
     excluded = excluded[~excluded["likely_ipo"]].assign(issuer=lambda d: d["isin"].str[:7])
     excluded = excluded.drop_duplicates("issuer").set_index("issuer")
     new_bse = bse_new_listings(year)
 
     # One row per IPO: NSE IPOs, plus public issues listed on BSE only.
-    nse = ours[["isin", "issuer", "symbol", "board", "listing_date", "issue_price", "needs_review"]].assign(
-        listed_on="NSE+BSE or NSE")
+    nse = ours[["isin", "issuer", "symbol", "board", "listing_date", "issue_price", "nse_base_price",
+                "nse_first_trade", "ipo_basis", "needs_review"]].assign(listed_on="NSE+BSE or NSE")
     bse_only = listings[~listings["issuer"].isin(set(ours["issuer"]))].copy()
     bse_only = pd.DataFrame({
         "isin": bse_only["isin"], "issuer": bse_only["issuer"], "symbol": bse_only["scrip_code"],
@@ -180,7 +181,8 @@ def run(year: int, letters: bool = True) -> pd.DataFrame:
     on_nse = bse_only["issuer"].isin(excluded.index)
     bse_only.loc[on_nse, "listed_on"] = "NSE, excluded by our rules"
     bse_only.loc[on_nse, "symbol"] = bse_only.loc[on_nse, "issuer"].map(excluded["symbol"])
-    bse_only.loc[on_nse, "issue_price"] = bse_only.loc[on_nse, "issuer"].map(excluded["issue_price"])
+    for col in ("nse_base_price", "nse_first_trade"):
+        bse_only[col] = bse_only["issuer"].map(excluded[col])
     bse_only["excluded_because"] = bse_only["issuer"].map(excluded["not_ipo_reasons"])
     ipos = pd.concat([nse, bse_only], ignore_index=True)
     ipos["needs_review"] = ipos["needs_review"].fillna(False).astype(bool)
@@ -244,8 +246,8 @@ def report(ipos: pd.DataFrame, new_bse: pd.DataFrame, listings: pd.DataFrame) ->
     excluded = ipos[ipos["listed_on"] == "NSE, excluded by our rules"]
     if len(excluded):
         print("BSE IPO notices for companies our NSE rules left out:")
-        print(excluded[["symbol", "board", "listing_date", "notice_issue_price", "issue_price", "excluded_because"]]
-              .to_string(index=False))
+        print(excluded[["symbol", "board", "notice_listing_date", "nse_first_trade", "notice_issue_price",
+                        "nse_base_price", "excluded_because"]].to_string(index=False))
     # The coverage table counts confirmed IPOs only.
     ipos = ipos[~ipos["needs_review"] | has_notice]
     has_notice = ipos["notice_issue_price"].notna()
@@ -261,9 +263,15 @@ def report(ipos: pd.DataFrame, new_bse: pd.DataFrame, listings: pd.DataFrame) ->
     print(table.to_string())
 
     nse = ipos[(ipos["listed_on"] != "BSE only") & has_notice]
+    same_price = nse["notice_issue_price"] == nse["nse_base_price"]
+    same_date = nse["notice_listing_date"] == nse["nse_first_trade"]
     print(f"\nNSE IPOs with a BSE listing notice: {len(nse)}")
-    print(f"  issue price agrees with the price files: {int((nse['notice_issue_price'] == nse['issue_price']).sum())}")
-    print(f"  listing date agrees: {int((nse['notice_listing_date'] == nse['listing_date']).sum())}")
+    print(f"  issue price agrees with NSE's price files: {int(same_price.sum())}")
+    print(f"  listing date agrees with NSE's first trade: {int(same_date.sum())}")
+    differs = nse[~(same_price & same_date)]
+    if len(differs):
+        print(differs[["symbol", "notice_issue_price", "nse_base_price", "notice_listing_date", "nse_first_trade"]]
+              .to_string(index=False))
     anchored = ipos[has_anchor & ipos["notice_issue_price"].notna()]
     ratio = anchored["anchor_price"] / anchored["notice_issue_price"]
     print(f"\nAnchor notices: {len(anchored)}; anchor price equals issue price: {int((ratio == 1).sum())}, "
