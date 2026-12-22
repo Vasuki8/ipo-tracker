@@ -364,7 +364,8 @@ def warn_about_gaps(prices: pd.DataFrame, bse: pd.DataFrame) -> None:
 
 
 def run(year: int) -> pd.DataFrame:
-    start, end = dt.date(year - 1, 12, 1), dt.date(year + 1, 12, 31)
+    # A little past the last anniversary: 31 December can be a holiday, and is then not the last file.
+    start, end = dt.date(year - 1, 12, 1), dt.date(year + 2, 1, 10)
     prices = nse_bhavcopy.load_range(start, end)
     if start < SME_IN_PRICE_FILES_FROM:
         prices = pd.concat([prices, nse_pr.load_sme_prices(start, SME_IN_PRICE_FILES_FROM - dt.timedelta(days=1))],

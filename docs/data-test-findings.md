@@ -1,15 +1,73 @@
 # Data test: can we build IPO history from open exchange files?
 
-Run in December 2026 on the IPO classes of 2010 and 2024.
+Run in December 2026, first on the IPO classes of 2010 and 2024, then on every year from 2010 to 2024. 2023 is still downloading and is not in the tables yet.
 
 ## Short answer
 **Yes for prices and returns. Partly for issue details.**
 
-The exchanges' daily price files (bhavcopy) give a complete, checkable list of NSE IPOs, each with its issue price, listing-day prices, and returns adjusted for splits and bonuses. Companies that later delisted are included. Both years matched published counts and every spot check.
+The exchanges' daily price files (bhavcopy) give a complete, checkable list of NSE IPOs, each with its issue price, listing-day prices, and returns adjusted for splits and bonuses. Companies that later delisted are included. The lists match published counts wherever the definitions are the same, and an independent rebuild from the raw notices found no missing or false IPO (see "Independent check").
 
-These files don't include issue size, lot size, subscription, anchor investors, lead managers or financials. A second test (see "Issue details: free sources tested") found free sources that allow access for most of these: BSE's notices for anchors and BSE-only issue prices; lead managers' SEBI-format track records for issue size, subscription and post-IPO financials. Full scans of BSE's notices for 2024 and 2010 (see "BSE notice coverage") found a listing notice for every IPO BSE listed in both years, with issue prices and listing dates that match the price files every time. Anchor notices exist for 89 of 90 mainboard IPOs in 2024 and 26 of 67 IPOs in 2010. Lead manager names, lot size history and subscription by investor category are still open, as are issue details for SME IPOs listed only on NSE.
+These files don't include issue size, lot size, subscription, anchor investors, lead managers or financials. A second test (see "Issue details: free sources tested") found free sources that allow access for most of these: BSE's notices for anchors and BSE-only issue prices; lead managers' SEBI-format track records for issue size, subscription and post-IPO financials. Full scans of BSE's notices for 2010–2022 and 2024 (see "Year by year") found a listing notice for every IPO BSE listed. Issue prices and listing dates match the price files for all but three, where the notice is right. Anchor notices exist for 89 of 90 mainboard IPOs in 2024 and 26 of 67 IPOs in 2010. Lead manager names, lot size history and subscription by investor category are still open, as are issue details for SME IPOs listed only on NSE.
 
-## Results
+## Year by year
+
+IPOs by listing date. Follow-on offers, REITs, InvITs and depository receipts (Standard Chartered, 2010) are not counted.
+
+| Year | Mainboard | of which on BSE only | SME on NSE | SME on BSE | Total |
+|---|---|---|---|---|---|
+| 2010 | 67 | 5 | – | – | 67 |
+| 2011 | 39 | 6 | – | – | 39 |
+| 2012 | 11 | 1 | 2 | 11 | 24 |
+| 2013 | 3 | 0 | 2 | 32 | 37 |
+| 2014 | 5 | 0 | 2 | 39 | 46 |
+| 2015 | 20 | 0 | 5 | 37 | 62 |
+| 2016 | 27 | 0 | 22 | 43 | 92 |
+| 2017 | 36 | 0 | 78 | 54 | 168 |
+| 2018 | 24 | 0 | 81 | 64 | 169 |
+| 2019 | 16 | 0 | 14 | 35 | 65 |
+| 2020 | 14 | 0 | 8 | 22 | 44 |
+| 2021 | 64 | 0 | 22 | 33 | 119 |
+| 2022 | 38 | 0 | 55 | 53 | 146 |
+| 2023 | *pending* | | | | |
+| 2024 | 90 | 0 | 178 | 67 | 335 |
+
+Mainboard IPOs on NSE, issue price to one year after listing (price only, no dividends; benchmark is the Nifty 500 price index):
+
+| Year | IPOs | Median listing-day gain | Median return after 1 year | Below issue price after 1 year | Beat the Nifty 500 |
+|---|---|---|---|---|---|
+| 2010 | 62 | +9.2% | −37.0% | 69% | 34% |
+| 2011 | 33 | +0.5% | −20.2% | 73% | 27% |
+| 2012–2014 | 18 | too few in each year | | | |
+| 2015 | 20 | +2.8% | +11.0% | 45% | 55% |
+| 2016 | 27 | +14.9% | +55.9% | 15% | 63% |
+| 2017 | 36 | +7.7% | +6.1% | 39% | 50% |
+| 2018 | 24 | 0.0% | −2.5% | 50% | 46% |
+| 2019 | 16 | +6.6% | +29.4% | 31% | 69% |
+| 2020 | 14 | +19.9% | +135.3% | 0% | 86% |
+| 2021 | 64 | +19.1% | +10.3% | 42% | 53% |
+| 2022 | 38 | +5.2% | +34.9% | 21% | 68% |
+| 2024 | 90 | +21.0% | +15.4% | 42% | 57% |
+
+The year an IPO listed matters more than anything else here: 2010–2011 lists fell with the market and 2020 rose with it. Returns are calculated for IPOs on NSE only. The 12 mainboard and 490 SME IPOs that listed on BSE only have issue price and listing-day prices but no returns yet.
+
+### What decides that a listing is an IPO
+Where BSE published an IPO listing notice, the notice decides, and gives the issue price. The price files alone got these wrong:
+- **Dropped real IPOs:** Vaswani (2011), Speciality Restaurants and Tara Jewels (2012), Ortel (2015), CL Educate and PSP Projects (2017), Xelpmoc and MSTC (2019), CAMS (2020) and Nureca (2021). Most are small issues that trade in the trade-for-trade segment for their first 10 days, so first-day volume is low.
+- **Counted a demerger:** Lasa Supergenerics (2017).
+- **Wrong issue price:** AU Small Finance Bank (2017), where NSE's first "previous close" was the pre-open price (525) and the issue price was 358; CAMS, which began trading on NSE one session after BSE (NSE's figure 1,401.6, issue price 1,230); and Vaswani, which gave IPO allottees a 1-for-4 bonus before trading began (44.3, issue price 49).
+
+SME IPOs listed on NSE only have no notice. They are taken as every company's first-ever appearance on NSE's SME board. An earlier version made 20 false entries for 2017–2023: companies listed years before that trade rarely and looked new.
+
+### Independent check
+Five separate checks, each working without the others' results, covered 2010–2020 and 2024. Every problem they reported was then tested again by someone trying to disprove it. (All of these were AI agents, not people.)
+- **IPO list:** a rebuild from the text of about 105,000 notices, without our parser, found the same 754 IPOs listed on BSE, with the same date, ISIN, scrip code and price. No IPO was missing and none was false.
+- **Fields:** 72 listing notices and 36 anchor notices read in full: nothing wrong, 12 values missing. A scan of all the others found two wrong share counts and two allotment years BSE had mistyped. The wrong values are fixed.
+- **Returns:** recalculated separately for all 732 IPOs. The formula was right; the inputs had gaps. 18 weekend trading sessions (Diwali, Budget days, system drills) had not been downloaded, two bonus issues were missed (Inventure 2012, Sahaj Solar 2025), and NSE's archive for 2 January 2018 holds 2 January 2019's files. Fixing these moved 17 stock returns, two of them a lot: Sahaj Solar's from +43% to +185% and Inventure's from −83% to −31%.
+- **Outside facts:** 241 of 243 mainboard IPOs recalled from general knowledge matched on price and date; in the other two cases our data was right or the difference was a definition. Running totals published by BSE and NSE (for example, NSE Emerge's 200th listing in August 2019) match our lists at all 20 points checked.
+
+**Not verified by any second source:** the issue prices of SME IPOs listed on NSE only, beyond the few recognised from general knowledge (29 SME IPOs were compared, on either exchange). They come from NSE's first-day "previous close", which was right for 335 of the 338 mainboard IPOs that have a notice to compare with.
+
+## The first two years in detail
 
 | | 2010 | 2024 |
 |---|---|---|
@@ -20,28 +78,28 @@ These files don't include issue size, lot size, subscription, anchor investors, 
 | Listing date matches NSE's own master list | 39 of 39 still listed | 267 of 271 still listed; the 4 that didn't were older SME listings, now excluded (see below) |
 | No longer listed today | 23 of 62 (delisted, merged or insolvent), all still in the data | 1 of 268 |
 | Returns at +30/90/180/365 days | 62 of 62 | 268 of 268 |
-| Splits and bonuses found (to the end of the following year) | 3, each confirmed by the price drop on the ex-date | 7, each confirmed the same way |
-| Flagged for review | 2 demergers (Kirloskar Industries, Samruddhi Cement) | 1 relisting (CCCL); 1 price gap with no recorded split or bonus (Sahaj Solar, 2 Apr 2025) |
+| Splits and bonuses found (to the end of the following year) | 3, each confirmed by the price drop on the ex-date | 8, each confirmed the same way |
+| Not IPOs, but looked like one | 2 demergers (Kirloskar Industries, Samruddhi Cement) | 1 relisting (CCCL) |
 
 The 3-IPO difference in 2010 is not reconciled one by one. Prime counts by issue date and we count by listing date, so issues that opened in late December 2009 and listed in January 2010 (Godrej Properties, for one) count in different years.
 
-### First look at the numbers (1 year after listing)
+### 2010 and 2024 compared (1 year after listing)
 
 | | 2010 mainboard | 2024 mainboard | 2024 SME |
 |---|---|---|---|
 | Median listing-day gain | +9.2% | +21.0% | +39.7% |
 | Listed below issue price | 34% | 21% | 12% |
-| Median return after 1 year | −37.0% | +15.3% | +14.4% |
+| Median return after 1 year | −37.0% | +15.4% | +14.4% |
 | Below issue price after 1 year | 69% | 42% | 40% |
-| Beat the Nifty 500 over the same year | 34% | 57% | 58% |
+| Beat the Nifty 500 over the same year | 34% | 57% | 59% |
 
 Caveats: returns are price-only (no dividends), and the benchmark is the Nifty 500 price index, not a size-matched total-return index. The final methodology needs both fixed (see `product-plan.md`).
 
 ## How it works
 1. **New listings.** A share appearing in NSE's daily price file for the first time is a new listing. On that day NSE's "previous close" is the issue price.
-2. **IPO or not.** Not an IPO if the previous close isn't a whole rupee (demergers, direct listings), first-day volume is very low, it's a rights entitlement or a fund, or it had already traded on BSE. For still-listed companies, NSE's master list confirms the listing date.
+2. **IPO or not.** BSE's listing notice decides where there is one; a mainboard share that started on BSE the same day without one is not an IPO. For listings NSE has alone: not an IPO if the previous close isn't a whole rupee (demergers, direct listings), first-day volume is very low, it's a rights entitlement or a fund, or it had already traded on BSE or appeared in any earlier NSE price file. For still-listed companies, NSE's master list confirms the listing date.
 3. **Company identity.** A split changes the ISIN and a rename changes the symbol. Both are linked so one company keeps one history (e.g. VA Tech Wabag: VATECH > WABAG).
-4. **Returns.** Close on the horizon date × split/bonus factors since listing ÷ issue price. Factors come from NSE's corporate-action file. NSE does not adjust the previous close on ex-dates, so each factor is checked against the actual price drop.
+4. **Returns.** Close on the horizon date × split/bonus factors since listing ÷ issue price. Factors come from NSE's corporate-action file. NSE does not adjust the previous close on ex-dates, so each factor is checked against the actual price drop, and one the price does not show is not applied (NSE's files keep ex-dates that were later moved).
 5. **Checks.** BSE's price files confirm listings were new there too. NSE's master lists confirm listing dates. Known IPOs are spot-checked by hand.
 
 Code: `pipeline/`. To run it, see `pipeline/README.md`.
@@ -71,7 +129,7 @@ Second test, run on 19 Dec 2026 against the 2024 class. The question: which free
 
 | Source | Can we list it? | What it gives | 2024 coverage | How far back |
 |---|---|---|---|---|
-| **BSE notices** (`www.bseindia.com`, numbered by date, e.g. 20241014-51) | Yes: count up from -1 each day until the numbers run out (30–50 a day in 2010, 50–70 in 2024) | Listing notice: issue price, shares issued, ISIN, scrip code, allotment date, lock-ins, shareholding pattern; for SME also the lot size. Anchor notice: anchor shares and price, plus the company's allocation letter listing every anchor investor (lead managers named in only some letters) | **Measured:** listing notice for 90 of 90 mainboard and 67 of 67 BSE-only SME IPOs; anchor notice for 89 of 90 mainboard. None for the 178 SME IPOs listed only on NSE. See "BSE notice coverage, 2024" | **Complete for 2010** (62 of 62 NSE IPOs plus 5 BSE-only). An earlier sample seemed to miss SJVN; its notice is dated 17 May 2010, a day before the sampled window. Before 2010 not checked |
+| **BSE notices** (`www.bseindia.com`, numbered by date, e.g. 20241014-51) | Yes: count up from -1 each day until the numbers run out (30–50 a day in 2010, 50–70 in 2024) | Listing notice: issue price, total shares listed (the whole company, not the issue size), ISIN, scrip code, allotment date, lock-ins, shareholding pattern; for SME also the lot size. Anchor notice: anchor shares and price, plus the company's allocation letter listing every anchor investor (lead managers named in only some letters) | **Measured:** listing notice for 90 of 90 mainboard and 67 of 67 BSE-only SME IPOs; anchor notice for 89 of 90 mainboard. None for the 178 SME IPOs listed only on NSE. See "BSE notice coverage, 2024" | **Complete for 2010** (62 of 62 NSE IPOs plus 5 BSE-only). An earlier sample seemed to miss SJVN; its notice is dated 17 May 2010, a day before the sampled window. Before 2010 not checked |
 | **Lead managers' track records** (SEBI format, one PDF per issue; Kotak tested) | Per bank: Kotak has one page linking 231 PDFs | Issue size, subscription (times), institutional holding at allotment and each year-end, revenue and profit for 3 years after listing, use of proceeds and monitoring agency comments, prices at fixed points, peer valuation from the prospectus | Kotak: 14 of 90 mainboard. All 90 would take roughly 30–40 bank sites (my estimate, not counted), each with its own layout | Kotak still has Bajaj Corp (2010): issue size ₹297 cr, subscription 15.64×, price 660 (matches our data) |
 | **AIBI consolidated track record** (`www.aibi.org.in`, 48 lead managers) | Yes, one page per lead manager | Issue size, price, listing date, returns at 30/90/180 days | 9 of 90 mainboard, 1 of 178 SME | March 2021 to December 2025 only. **Not usable** |
 | **SEBI offer documents** (`www.sebi.gov.in`) | Only the newest 25 | Prospectus cover: issue size, lead managers, registrar, bid and anchor dates. Inside: price band, lot size, financials (not parsed) | Not measurable (can't list 2024) | Fine going forward if checked daily; not for history |
@@ -118,7 +176,7 @@ Checks:
 - **NSE IPOs:** issue price and listing date in the notice match the NSE price files for all 62.
 - **BSE-only IPOs:** DQ Entertainment, Midfield Industries, Tirupati Inks, Sea TV Network and Claris Lifesciences. Each first traded on the notice's listing date; listing-day open vs. issue price ranged from −2% to +69%.
 - **Nothing else is an IPO:** BSE's price files show 122 new listings in 2010. 67 are these IPOs. I classified the other 55 by their notices and names: relistings after suspension, restructurings (schemes of arrangement), companies already listed elsewhere joining BSE, ETFs, rights entitlements and partly paid shares. None mentions a public issue or an issue price.
-- **Anchor prices:** 21 of 26 equal the issue price. 4 are below it (Eros, Gujarat Pipavav, Ramky, Bajaj Corp): anchors were allocated before the final price and paid the difference. Claris Lifesciences' anchor notice (₹293, Nov 2010) belongs to a first attempt; it listed in December at ₹228. The report now flags anchor prices more than a price band (20%) away from the issue price.
+- **Anchor prices:** 21 of 26 equal the issue price. 4 are below it (Eros, Gujarat Pipavav, Ramky, Bajaj Corp): anchors were allocated before the final price and paid the difference. Claris Lifesciences cut its price band and extended its offer after the anchor book: anchors at ₹293 (Nov 2010), issue price ₹228. Adlabs did the same in 2015 (₹221 and ₹180). The report flags anchor prices more than a price band (20%) away from the issue price.
 - **Anchor notices without a listing:** Tara Health Foods (April 2010) had an anchor allocation but never listed. I haven't checked why.
 - **No anchor notice:** 38 of 62 NSE IPOs, including Coal India, SJVN and MOIL. Anchor books were optional, and some December 2009 allocations (JSW Energy, Godrej Properties, DB Corp) may have been announced before 15 Dec 2009, where the scan starts. I haven't checked which of the 38 had anchor investors.
 - **Lead managers:** none. 23 of 26 letters are scans; the other 3 don't name them.
@@ -157,6 +215,6 @@ Estimated from this test: roughly 100 KB (NSE), 250 KB (BSE) and 380 KB (NSE cor
 
 ## Suggested next steps
 1. Run every year from 2010 to 2026 and add 3-, 5- and 10-year horizons and returns to date.
-2. ~~Backfill BSE notices for 2024 and 2010 and measure coverage~~ (done: see "BSE notice coverage"). Both years are complete. Scanning 2011–2023 would take about 2 days (2010 took under 3 hours, 2024 about 4½) and needs the same review of unparsed notices for each year.
+2. Finish BSE's notices for 2023 (2010–2022 and 2024 are done: see "Year by year"), then add 2025 and 2026.
 3. Add the 10 busiest lead managers' sites and measure how much of mainboard issue size and subscription they cover.
 4. Settle the benchmark (size-matched, total-return) and the delisting rule.
