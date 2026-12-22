@@ -8,7 +8,7 @@ holidays) cost only those few requests.
 
 Two notice types matter for IPOs:
 - "Listing of Equity Shares of X", the version that gives the listing date:
-  issue price, shares issued, ISIN, scrip code, market lot (the lot size for
+  issue price, total shares listed (not the issue size), ISIN, scrip code, market lot (the lot size for
   SME issues) and allotment date.
 - "Public Issue of X - Allocation to Anchor Investors": anchor shares and
   price, with the company's allocation letter attached (it names every anchor
@@ -37,6 +37,10 @@ RAW_DIR = ROOT / "data" / "raw" / "bse_notices"
 URL = "https://www.bseindia.com/markets/MarketInfo/DispNewNoticesCirculars.aspx?page={day:%Y%m%d}-{n}"
 EMPTY_IN_A_ROW = 8      # numbering sometimes skips a number or two
 MAX_PER_DAY = 400
+# On 26 Aug 2014 and 12 May 2021 a gap longer than that came after the first few numbers. A weekday
+# with so few notices is either a holiday, a one-hour Diwali session or such a gap: look further.
+FEW_NOTICES = 10
+LOOK_FURTHER_TO = 100
 REFUSED = {403, 429}
 
 _FIELDS = re.compile(r"Notice No\.\s*(\S+)\s*Notice Date\s*(.*?)\s*Category\s*(.*?)\s*Segment\s*(.*?)"
@@ -100,7 +104,8 @@ def fetch_day(day: dt.date, session: requests.Session) -> int:
         notice = parse_notice(r.text)
         if notice is None:
             empty += 1
-            if empty >= EMPTY_IN_A_ROW:
+            few = day.weekday() < 5 and len(found) < FEW_NOTICES
+            if empty >= EMPTY_IN_A_ROW and (not few or n >= LOOK_FURTHER_TO):
                 break
         else:
             empty = 0
@@ -175,7 +180,7 @@ _DATE_DAY_FIRST = r"(\d{1,2})\s*(?:st|nd|rd|th)?\s+([A-Za-z]+)\s*,?\s*(\d[\d ]{2
 
 
 def _num(text: str | None) -> float | None:
-    return float(text.replace(",", "")) if text else None
+    return float(re.sub(r"[,\s]", "", text)) if text else None
 
 
 def _search(pattern: str, text: str) -> str | None:
@@ -254,35 +259,54 @@ def parse_listing(notice: dict) -> dict | None:
     # In 2010 the scrip code sits in a table row after the "Scrip Code" header.
     scrip = (_search(r"Scrip Code\s*:?\s*(\d{6})", text)
              or _search(r"Scrip Code\b.{0,400}?\b(5\d{5})\b", text))
+    # "1 ,55,26,400 equity shares" (Channel Nine, 2013), "equity shares of face value of Rs", "of Re. 1"
     shares = (_search(r"No\. of Securities\s*([\d,]+)", text)
-              or _search(r"\b(\d[\d,]{3,})\s*Equity\s*shares of Rs", text))
+              or _search(r"\b((?:\d{1,2}\s*,\s*)*\d[\d,]{3,})\s*e\s?quity\s*shares of (?:face value of\s*)?R[se]\b", text))
+    listed = _date_after(r"(?:effective from|with effect from)\s+[A-Za-z ]+?day\s*,?", text)
+    allotted = _date_after(r"Date of Allotment(?: in the public issue)?\s*:?", text)
+    # A January listing with last year's date typed for the allotment. BSE corrected Apollo Micro
+    # Systems' (2018) in notice 20180123-4; Manoj Ceramic's (2024) is the same slip.
+    if listed and allotted and 360 <= (listed - allotted).days <= 385:
+        allotted = allotted.replace(year=allotted.year + 1)
     return {
         "company": m.group(1).strip(),
         "notice": notice["notice"],
-        "listing_date": _date_after(r"(?:effective from|with effect from)\s+[A-Za-z ]+?day\s*,?", text),
-        "group": _search(r"in the list of\s*['‘’]?\s*([A-Z]{1,2})\s*['‘’]?\s*Group", text),
+        "listing_date": listed,
+        "group": (_search(r"in the list of\s*['‘’]?\s*([A-Z]{1,2})\s*['‘’]?\s*Group", text)
+                  or _search(r"\bin Group\s*['‘’]?\s*([A-Z]{1,2})\b", text)),  # Vaswani, 2011
         "issue_price": _num(price),
         "shares": _num(shares),
         "scrip_code": scrip,
         "isin": isin,
         "market_lot": _num(lot),
-        "allotment_date": _date_after(r"Date of Allotment(?: in the public issue)?\s*:?", text),
+        "allotment_date": allotted,
     }
 
 
+# Yes Bank's follow-on offer (2020): nothing in the anchor notice says so, only the listing notice.
+_FOLLOW_ON_ANCHORS = {"20200714-49"}
+
+
 def parse_anchor(notice: dict) -> dict | None:
-    """Anchor allocation from a notice, or None for any other notice."""
+    """Anchor allocation from a notice, or None for any other notice (follow-on offers, trusts and
+    depository receipts included)."""
     m = _ANCHOR_SUBJECT.search(notice["subject"])
-    if not m or m.group(1).upper() == "FPO" or _TRUST.search(m.group(2).strip()):
+    if not m or re.search(r"\bFPO\b", notice["subject"]) or _TRUST.search(m.group(2).strip()):
         return None
     text = notice["content"]
+    if notice["notice"] in _FOLLOW_ON_ANCHORS or re.search(r"\bIDRs?\s+have\s+been\s+subscribed", text):
+        return None
+    # IEX (2017) attached a corrigendum before the letter.
+    letters = [a["url"] for a in notice["attachments"]
+               if len(notice["attachments"]) == 1 or "corrigendum" not in a.get("name", "").lower()]
     return {
         "company": m.group(2).strip(),
         "notice": notice["notice"],
-        "anchor_shares": _num(_search(r"([\d,]+)\s*e\s?quity\s+shares\s+have\s+been\s+subscribed", text)
+        # "6,13, 200 equity shares have been subscribed" (Shri Balaji Valve, 2023)
+        "anchor_shares": _num(_search(r"(\d[\d,]*(?:,\s\d{3})*)\s*e\s?quity\s+shares\s+have\s+been\s+subscribed", text)
                               or _search(r"subscribed to\s*([\d,]+)\s*e\s?quity\s+shares", text)),
         "anchor_price": _num(_search(r"subscribed[^.]*?at\s*Rs\.?\s*([\d,]+(?:\.\d+)?)", text)),
-        "letter_url": next((a["url"] for a in notice["attachments"]), None),
+        "letter_url": next(iter(letters), None),
     }
 
 
@@ -320,10 +344,15 @@ def name_key(name: str) -> str:
 ATTACH_DIR = ROOT / "data" / "raw" / "bse_notice_attachments"
 
 
-def fetch_attachment(url: str, session: requests.Session) -> Path:
-    """Download a notice attachment once; files are named by notice and attachment id."""
+def attachment_path(url: str) -> Path:
+    """Where an attachment is kept: files are named by notice and attachment id."""
     m = re.search(r"id=([\d-]+)&attachedId=([0-9a-f-]+)", url)
-    target = ATTACH_DIR / f"{m.group(1)}_{m.group(2)}"
+    return ATTACH_DIR / f"{m.group(1)}_{m.group(2)}"
+
+
+def fetch_attachment(url: str, session: requests.Session) -> Path:
+    """Download a notice attachment once."""
+    target = attachment_path(url)
     if not target.exists():
         r = _get(session, url)
         target.parent.mkdir(parents=True, exist_ok=True)

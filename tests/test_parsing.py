@@ -14,6 +14,16 @@ from pipeline import listings, nse_pr
     ("BONUS 1:2", 1.5),
     ("BONUS 3:2", 2.5),
     ("BONUS 4:1", 5.0),
+    ("BONUS - 3:1", 4.0),                   # Inventure, 2012
+    ("BONUS @ 1:1", 2.0),
+    ("BON1:1/FV SPL RS.10TORE.1", 20.0),
+    ("BON 1:1/SPLIT RS10 TO RS5", 4.0),
+    ("DIV-RS 2/FV-SPTLRS10TORS2", 5.0),
+    ("SUB DIV FRM RS 10 TO RS 2", 5.0),
+    ("SPLIT- 5 WRNT : 1 WRNT", None),       # a warrant, not the share
+    ("SCH AGMT-BONUS NCRPS1:10", None),     # preference shares
+    ("AGM/DIV-RS3/BON DEB 1:1", None),      # debentures
+    ("DIV-FIN RS.13+SPL RS.7.50", None),    # special dividend
     ("DIVIDEND - RS 2 PER SHARE", None),
     ("ANNUAL GENERAL MEETING", None),
 ])
@@ -83,3 +93,52 @@ def test_confirm_on_bse_uses_latest_isins_for_old_files():
     isin_map = pd.Series({"540268": "INE615R01029"})
     got = listings.confirm_on_bse(nse, bse, isin_map).tolist()
     assert got == ["already traded on BSE", "new on BSE same day (name match)"]
+
+
+def test_a_split_and_a_bonus_on_one_day_both_count():
+    day = pd.Timestamp("2022-09-01")
+    rows = pd.DataFrame([("X", day, "FV SPLIT RS.10 TO RS.5", 2.0, 1.0), ("X", day, "BONUS 1:1", 1.0, 2.0),
+                         ("X", day, "BON 1:1/SPLIT RS10TORS5", 2.0, 2.0), ("Y", day, "AGM", 1.0, 1.0)],
+                        columns=["symbol", "ex_date", "purpose", "split", "bonus"])
+    got = nse_pr.combine_actions(rows)
+    assert got[["symbol", "factor"]].values.tolist() == [["X", 4.0]]
+
+
+def _prices(closes, days):
+    return pd.DataFrame({"date": days, "symbol": "X", "company": "X", "open": closes, "close": closes})
+
+
+def test_a_recorded_bonus_the_price_does_not_show_is_not_applied():
+    # NSE's files keep a moved ex-date next to the real one.
+    days = pd.bdate_range("2022-01-03", periods=260)
+    closes = [100.0 if d < pd.Timestamp("2022-06-15") else 50.0 for d in days]
+    listing = pd.DataFrame({"company": ["X"], "listing_date": [days[0]], "issue_price": [100.0],
+                            "held_per_share_bought": [1.0]})
+    actions = pd.DataFrame({"symbol": "X", "ex_date": pd.to_datetime(["2022-06-01", "2022-06-15"]),
+                            "purpose": "BONUS 1:1", "factor": 2.0})
+    index = pd.DataFrame({"NIFTY50": 1.0}, index=pd.date_range("2021-12-01", "2023-01-31"))
+    out, applied = listings.returns_after_listing(_prices(closes, days), listing, actions, index)
+    assert applied["applied"].tolist() == [False, True]
+    assert out["ret_d180_pct"].iloc[0] == 0 and out["note_d180"].iloc[0] == ""
+
+
+def test_sessions_missing_finds_a_gap():
+    from pipeline import nse_bhavcopy
+    rows = []
+    for s in range(150):
+        rows += [("2024-03-01", s, 0.0, 10.0), ("2024-03-04", s, 11.0, 12.0), ("2024-03-05", s, 12.0, 13.0)]
+    p = pd.DataFrame(rows, columns=["date", "symbol", "prev_close", "close"]).assign(series="EQ")
+    p["date"] = pd.to_datetime(p["date"])
+    assert nse_bhavcopy.sessions_missing(p) == [pd.Timestamp("2024-03-04")]
+
+
+def test_archive_file_for_another_day_is_not_used(tmp_path):
+    import datetime as dt
+    import zipfile
+    path = tmp_path / "PR.zip"
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("Pd020119.csv", "")
+        zf.writestr("nupr100113/Bc100113.csv", "")
+    with zipfile.ZipFile(path) as zf:
+        assert nse_pr._member(zf, "Pd", dt.date(2018, 1, 2)) is None
+        assert nse_pr._member(zf, "Bc", dt.date(2013, 1, 10)) == "nupr100113/Bc100113.csv"

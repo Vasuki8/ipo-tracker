@@ -12,14 +12,14 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import difflib
 import subprocess
 from pathlib import Path
 
 import pandas as pd
 import requests
 
-from pipeline import bse_bhavcopy, bse_notices
-from pipeline.listings import WARMUP_DAYS
+from pipeline import bse_bhavcopy, bse_notices, checks
 from pipeline.nse_bhavcopy import UA
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,8 +30,7 @@ def bse_new_listings(year: int) -> pd.DataFrame:
     """Shares that first traded on BSE in the year with a previous close of 0."""
     bse = bse_bhavcopy.load_range(dt.date(year - 1, 12, 1), dt.date(year, 12, 31))
     first = bse.sort_values("date").groupby("symbol", as_index=False).first()
-    start = bse["date"].min() + pd.Timedelta(days=WARMUP_DAYS)
-    new = first[(first["date"] >= start) & (first["prev_close"] == 0) & (first["date"].dt.year == year)]
+    new = first[(first["prev_close"] == 0) & (first["date"].dt.year == year)]
     return new.assign(sme=new["series"].isin(bse_bhavcopy.SME_GROUPS))
 
 
@@ -44,7 +43,7 @@ _OTHER_LISTING_KINDS = [  # checked in order against the listing notice that nam
     ("fund units", r"\bETF\b|mutual fund|\bunits\b"),
     ("permitted or direct listing", r"IndoNext|permitted (?:category|to trade)|permission to trade|direct listing|"
                                     r"regional stock exchange|other stock exchange|^\W*(?:Sub\W*)?Trading in equity"),
-    ("relisting", r"relist|revocation of suspension"),
+    ("relisting", r"relist(?!ed scrips)|revocation of suspension"),  # IPO notices mention "Relisted Scrips"
     ("MENTIONS A PUBLIC ISSUE", r"public issue|initial public offer|\bIPO\b"),
 ]
 
@@ -57,6 +56,8 @@ def other_new_listings(year: int, new_bse: pd.DataFrame, listings: pd.DataFrame)
     rest = new_bse[~new_bse["symbol"].astype(str).isin(set(listings["scrip_code"].dropna()))].copy()
     codes = set(rest["symbol"].astype(str))
     first_notice: dict[str, dict] = {}
+    advance: dict[str, str] = {}
+    unread: dict[str, str] = {}
     for notice in bse_notices.load_range(dt.date(year - 1, 10, 1), dt.date(year, 12, 31)):
         subject = notice["subject"]
         # Word boundaries keep out "Shortlisting of scrips" (surveillance notices, 2017).
@@ -65,6 +66,12 @@ def other_new_listings(year: int, new_bse: pd.DataFrame, listings: pd.DataFrame)
             continue
         for code in set(re.findall(r"\b\d{6}\b", notice["subject"] + " " + notice["content"][:3000])) & codes:
             first_notice.setdefault(code, notice)
+            # Since June 2016 BSE announces a listing "in due course" before the priced notice.
+            if (re.search(r"in due course", notice["content"], re.I)
+                    and re.match(r"\W*Listing of Equity Shares", subject, re.I)):
+                advance.setdefault(code, notice["notice"])
+            if re.search(r"allotment in the public issue|current public issue", notice["content"], re.I):
+                unread.setdefault(code, notice["notice"])
 
     ipo_codes = pd.to_numeric(listings["scrip_code"], errors="coerce").dropna()
     first_ipo_code = int(ipo_codes.min()) if len(ipo_codes) else None
@@ -90,6 +97,11 @@ def other_new_listings(year: int, new_bse: pd.DataFrame, listings: pd.DataFrame)
                 or (code.startswith("6") and str(int(code) - 100000) in traded_codes))
 
     def kind(code: str) -> tuple[str, str]:
+        # Either of these could be an IPO whose notice is missing or that the parser cannot read.
+        if code in unread:
+            return "MENTIONS A PUBLIC ISSUE", unread[code]
+        if code in advance:
+            return "ADVANCE NOTICE, no priced notice", advance[code]
         notice = first_notice.get(code)
         if notice is None:
             if second_code(code):
@@ -130,7 +142,7 @@ def other_new_listings(year: int, new_bse: pd.DataFrame, listings: pd.DataFrame)
 
 
 def letter_text(url: str, session: requests.Session) -> str | None:
-    """Text of an anchor allocation letter, or None if it isn't a PDF with text."""
+    """Text of an anchor allocation letter (downloaded if needed), or None if it isn't a PDF with text."""
     path = bse_notices.fetch_attachment(url, session)
     if path.read_bytes()[:4] != b"%PDF":
         return None
@@ -138,23 +150,41 @@ def letter_text(url: str, session: requests.Session) -> str | None:
     return text if text.strip() else None
 
 
-def match_anchors(anchors: pd.DataFrame, listings: pd.DataFrame) -> pd.Series:
-    """ISIN for each anchor notice, via the company's listing notice name."""
+def match_anchors(anchors: pd.DataFrame, listings: pd.DataFrame, nse_names: pd.DataFrame | None = None) -> pd.Series:
+    """ISIN for each anchor notice, by company name: the name in its BSE listing notice; failing that
+    NSE's master list, for companies listed on NSE only (BSE Ltd, CDSL); failing that a listing
+    notice's name spelt almost the same ("Loveable" and "Lovable Lingerie", "GNA" and "G N A Axles")."""
     by_key = listings.drop_duplicates("key").set_index("key")["isin"]
     by_prefix = (listings.assign(p=listings["key"].str.split().str[:3].str.join(" "))
                  .drop_duplicates("p", keep=False).set_index("p")["isin"])
     prefix = anchors["key"].str.split().str[:3].str.join(" ")
-    return anchors["key"].map(by_key).fillna(prefix.map(by_prefix))
+    isin = anchors["key"].map(by_key).fillna(prefix.map(by_prefix))
+    if nse_names is not None:
+        names = nse_names.assign(key=nse_names["name"].map(bse_notices.name_key)).drop_duplicates("key", keep=False)
+        isin = isin.fillna(anchors["key"].map(names.set_index("key")["isin"]))
+    compact = {k.replace(" ", ""): v for k, v in by_key.items()}
+    for i in isin.index[isin.isna()]:
+        close = difflib.get_close_matches(anchors.at[i, "key"].replace(" ", ""), compact, n=1, cutoff=0.93)
+        if close:
+            isin[i] = compact[close[0]]
+    return isin
 
 
 def run(year: int, letters: bool = True) -> pd.DataFrame:
     listings, anchors = bse_notices.ipo_notices(dt.date(year - 1, 12, 15), dt.date(year, 12, 31))
     listings = listings[pd.to_datetime(listings["listing_date"]).dt.year == year]
-    anchors["isin"] = match_anchors(anchors, listings)
+    anchors["isin"] = match_anchors(anchors, listings, checks.master_list())
+    unmatched = anchors[anchors["isin"].isna()]
+    if len(unmatched):  # offers that never listed, or listed outside this year
+        print("Anchor notices matched to no listing: " + ", ".join(
+            f"{r.company} ({r.notice})" for r in unmatched.itertuples()))
+    # A correction can replace the letter without repeating the figures (Tree House, 2011).
+    letters_by_isin = anchors.dropna(subset=["isin", "letter_url"]).groupby("isin")["letter_url"].last()
     # Keep the latest notice that gives the anchor shares: a follow-up may only attach the
     # company's letter (PNC Infratech, 2015), and a revision replaces the figures (IEX, 2017).
     anchors = (anchors.dropna(subset=["isin"]).assign(_has=lambda d: d["anchor_shares"].notna())
                .sort_values("_has", kind="stable").drop_duplicates("isin", keep="last").drop(columns="_has"))
+    anchors["letter_url"] = anchors["isin"].map(letters_by_isin)
     # Notices are matched on the issuer part of the ISIN (first 7 characters): our IPO
     # list keeps a company's latest ISIN, which changes after a split (Bajaj Corp, 2010).
     listings["issuer"] = listings["isin"].str[:7]
@@ -211,10 +241,15 @@ def run(year: int, letters: bool = True) -> pd.DataFrame:
     session = requests.Session()
     session.headers["User-Agent"] = UA
     managers = {}
-    for issuer, url in (an["letter_url"].dropna().items() if letters else []):
-        if issuer in set(ipos["issuer"]):
-            text = letter_text(url, session)
-            managers[issuer] = "; ".join(bse_notices.lead_managers(text)) if text else "(no text in letter)"
+    for issuer, url in an["letter_url"].dropna().items():
+        if issuer not in set(ipos["issuer"]):
+            continue
+        if not letters and not bse_notices.attachment_path(url).exists():
+            managers[issuer] = "(letter not downloaded)"
+            continue
+        text = letter_text(url, session)
+        managers[issuer] = ("; ".join(bse_notices.lead_managers(text)) or "(not named in letter)") if text \
+            else "(no text in letter)"
     ipos["lead_managers"] = ipos["issuer"].map(managers)
 
     WORK_DIR.mkdir(parents=True, exist_ok=True)
@@ -277,11 +312,11 @@ def report(ipos: pd.DataFrame, new_bse: pd.DataFrame, listings: pd.DataFrame) ->
     print(f"\nAnchor notices: {len(anchored)}; anchor price equals issue price: {int((ratio == 1).sum())}, "
           f"below: {int((ratio < 1).sum())} (anchors pay the difference), above: {int((ratio > 1).sum())}")
     # A price band's cap is at most 120% of its floor, so an anchor price more than 20% away
-    # from the issue price belongs to another offer (Claris Lifesciences relaunched in 2010)
-    # or to a band cut after the anchor book (Adlabs, 2015: anchors at 221, issue at 180).
+    # from the issue price means the band was cut after the anchor book (Claris Lifesciences, 2010:
+    # anchors at 293, issue at 228; Adlabs, 2015: 221 and 180) or belongs to another offer.
     other_offer = anchored[(ratio > 1.2) | (ratio < 1 / 1.2)]
     if len(other_offer):
-        print("  more than a price band apart (an earlier offer, or a band revised after the anchor book):")
+        print("  more than a price band apart (a band cut after the anchor book, or another offer):")
         print(other_offer[["symbol", "anchor_notice", "anchor_price", "notice_issue_price"]].to_string(index=False))
 
     bo = ipos[ipos["listed_on"] == "BSE only"]
@@ -304,7 +339,7 @@ def report(ipos: pd.DataFrame, new_bse: pd.DataFrame, listings: pd.DataFrame) ->
 def report_other_listings(other: pd.DataFrame, total: int) -> None:
     print(f"\nBSE new listings: {total}; without an IPO listing notice: {len(other)}")
     print("  " + ", ".join(f"{k}: {v}" for k, v in other["kind"].str.split(":").str[0].value_counts().items()))
-    look = other[other["kind"].str.startswith(("MENTIONS", "no notice", "other"))]
+    look = other[other["kind"].str.startswith(("MENTIONS", "ADVANCE", "no notice", "other"))]
     if len(look):
         print("  to check by hand:")
         print(look[["date", "symbol", "name", "series", "kind", "notice"]].to_string(index=False))
@@ -314,7 +349,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--year", type=int, required=True)
     parser.add_argument("--no-letters", action="store_true",
-                        help="don't download anchor letters (e.g. while a notice download is running)")
+                        help="don't download anchor letters, only read those already on disk")
     args = parser.parse_args(argv)
     run(args.year, letters=not args.no_letters)
 

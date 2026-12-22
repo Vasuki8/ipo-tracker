@@ -30,11 +30,16 @@ from pipeline import bse_bhavcopy, bse_notices, checks, nse_bhavcopy, nse_pr
 WORK_DIR = Path(__file__).resolve().parent.parent / "data" / "work"
 SME_SERIES = {"SM", "ST", "SZ"}
 HORIZONS = {"d30": 30, "d90": 90, "d180": 180, "d365": 365}
-WARMUP_DAYS = 31
+# A share first trading this close to its NSE listing started on both exchanges together.
+SAME_LISTING_DAYS = 3
 STALE_AFTER_DAYS = 10
 # An overnight price move this large (either way) almost always means a
 # split, bonus or consolidation. One with no recorded event is noted.
 GAP_RATIO = 1.5
+# A recorded split or bonus must show in the price. Below this fraction of the expected move (in
+# logs) it did not happen on that date: NSE's files keep an ex-date that was later moved.
+EVENT_SEEN = 0.35
+EVENT_MIN_FACTOR = 1.4  # smaller events are lost in ordinary price moves
 
 # A new listing counts as a likely IPO when its first-day "previous close" is a
 # whole rupee (issue prices are), trading was heavy (IPO listing days are), and
@@ -116,8 +121,7 @@ def find_new_listings(prices: pd.DataFrame, year: int) -> pd.DataFrame:
     """prices must have "key" and "company" columns."""
     p = prices.sort_values("date")
     first = p.groupby("company", as_index=False).first()
-    window_start = p["date"].min() + pd.Timedelta(days=WARMUP_DAYS)
-    new = first[(first["date"] >= window_start) & (first["date"].dt.year == year)].copy()
+    new = first[first["date"].dt.year == year].copy()  # prices start a month before the year
     new = new.rename(columns={"date": "listing_date", "prev_close": "issue_price",
                               "open": "listing_open", "close": "listing_close",
                               "high": "listing_high", "low": "listing_low",
@@ -132,7 +136,9 @@ def classify(new: pd.DataFrame) -> pd.DataFrame:
     min_vol = new["board"].map(MIN_LISTING_VOLUME)
     reasons = []
     is_rights = new["symbol"].str.contains(RIGHTS_ENTITLEMENT, regex=True, na=False)
-    is_fund = new["name"].str.upper().str.contains(FUND_NAME, regex=True, na=False)
+    # Fund units have ISINs starting INF. NSE's files before July 2024 carry no names.
+    is_fund = (new["name"].str.upper().str.contains(FUND_NAME, regex=True, na=False)
+               | new["isin"].str.startswith("INF", na=False))
     for row, mv, rights, fund in zip(new.itertuples(), min_vol, is_rights, is_fund):
         r = []
         if rights:
@@ -208,7 +214,7 @@ def apply_notices(new: pd.DataFrame, notices: pd.DataFrame, bse: pd.DataFrame, c
                                      "listing_close": "close", "listing_volume": "volume"}.items():
                     new.at[i, ours] = first_bse.at[code, theirs]
         elif (complete and new.at[i, "board"] == "Mainboard" and new.at[i, "likely_ipo"]
-              and str(new.at[i, "bse_status"]).startswith("new on BSE")):
+              and new.at[i, "bse_status"] in ("new on BSE same day", "new on BSE same day (name match)")):
             new.at[i, "likely_ipo"], new.at[i, "needs_review"] = False, False
             new.at[i, "not_ipo_reasons"], new.at[i, "ipo_basis"] = "no BSE IPO notice", ""
     new["listing_gain_pct"] = (new["listing_close"] * new["held_per_share_bought"] / new["issue_price"] - 1) * 100
@@ -226,7 +232,9 @@ def confirm_on_bse(listings: pd.DataFrame, bse: pd.DataFrame, isin_map: pd.Serie
     BSE's older files have no ISIN; scrip codes are mapped to ISINs from its
     newer files where possible (isin_map: from BSE's latest file), and compared
     on the issuer part of the ISIN (first 7 characters), which survives splits.
-    Otherwise the match is by date, then BSE short name = NSE symbol or price.
+    Otherwise the match is by date, then BSE short name = NSE symbol or price. A price match
+    alone is weak: it is not used for SME shares (NSE Emerge IPOs list on NSE only, and all six
+    such matches in 2010-2020 were unrelated companies) and never decides IPO status.
     """
     isin_of = (bse.dropna(subset=["isin"]).drop_duplicates("symbol")
                .set_index("symbol")["isin"])
@@ -235,7 +243,7 @@ def confirm_on_bse(listings: pd.DataFrame, bse: pd.DataFrame, isin_map: pd.Serie
     bse = bse.assign(isin=bse["isin"].fillna(bse["symbol"].map(isin_of)))
     bse["issuer"] = bse["isin"].str[:7]
     first = bse.sort_values("date").groupby("symbol", as_index=False).first()
-    window_start = bse["date"].min() + pd.Timedelta(days=WARMUP_DAYS)
+    window_start = pd.Timestamp(listings["listing_date"].min().year, 1, 1)
     new_on_bse = first[(first["date"] >= window_start) & (first["prev_close"] == 0)]
     seen_before = bse.dropna(subset=["issuer"]).groupby("issuer")["date"].min().to_dict()
 
@@ -244,8 +252,10 @@ def confirm_on_bse(listings: pd.DataFrame, bse: pd.DataFrame, isin_map: pd.Serie
         isin_ = row.isin if isinstance(row.isin, str) and row.isin.startswith("IN") else None
         if isin_ and isin_[:7] in seen_before:
             first_bse = seen_before[isin_[:7]]
-            if first_bse < row.listing_date - pd.Timedelta(days=3):
+            if first_bse < row.listing_date - pd.Timedelta(days=SAME_LISTING_DAYS):
                 status.append("already traded on BSE")
+            elif first_bse > row.listing_date + pd.Timedelta(days=SAME_LISTING_DAYS):
+                status.append("joined BSE later")
             else:
                 status.append("new on BSE same day")
             continue
@@ -255,6 +265,9 @@ def confirm_on_bse(listings: pd.DataFrame, bse: pd.DataFrame, isin_map: pd.Serie
         names = same["name"].str.upper().str.replace(r"[^A-Z0-9]", "", regex=True)
         if len(same) and (names == re.sub(r"[^A-Z0-9]", "", str(row.symbol).upper())).any():
             status.append("new on BSE same day (name match)")
+            continue
+        if row.board == "SME":
+            status.append("not found on BSE")
             continue
         ratio = (same["close"] / row.listing_close - 1).abs()
         status.append("new on BSE same day (price match)" if len(ratio) and ratio.min() < 0.05
@@ -280,6 +293,21 @@ def returns_after_listing(prices: pd.DataFrame, listings: pd.DataFrame,
         ev = actions[actions["symbol"].isin(syms)
                      & (actions["ex_date"] > g["date"].min())
                      & (actions["ex_date"] <= g["date"].max() + pd.Timedelta(days=5))]
+        observed = pd.Series(index=ev.index, dtype=float)
+        for e in ev.itertuples():
+            before, after = g[g["date"] < e.ex_date]["close"], g[g["date"] >= e.ex_date]["close"]
+            if len(before) and len(after):
+                observed[e.Index] = before.iloc[-1] / after.iloc[0]
+        expected = np.log(ev["factor"].astype(float))
+        moved = np.log(observed) / expected
+        ev = ev.assign(observed=observed, applied=~((expected.abs() >= np.log(EVENT_MIN_FACTOR)) & (moved < EVENT_SEEN)))
+        for e in ev[~ev["applied"]].itertuples():
+            print(f"  {e.symbol}: not applying {e.purpose} on {e.ex_date:%Y-%m-%d}, price moved x{e.observed:.2f}")
+        for e in ev[ev["applied"] & ((ev["observed"] / ev["factor"] - 1).abs() > 0.35)].itertuples():
+            print(f"  {e.symbol}: check {e.purpose} on {e.ex_date:%Y-%m-%d}, price moved x{e.observed:.2f}")
+        applied += [{"company": c, "symbol": e.symbol, "ex_date": e.ex_date, "purpose": e.purpose, "factor": e.factor,
+                     "observed_price_ratio": round(e.observed, 3), "applied": e.applied} for e in ev.itertuples()]
+        ev = ev[ev["applied"]]
         company_events[c] = ev
         prev_close = g["close"].shift()
         jump = prev_close / g["open"]
@@ -287,13 +315,6 @@ def returns_after_listing(prices: pd.DataFrame, listings: pd.DataFrame,
         explained = [any((prev_d < e) & (e <= d) for e in ev["ex_date"])
                      for d, prev_d in zip(gaps["date"], g["date"].shift()[gaps.index])]
         company_gaps[c] = gaps.loc[[not x for x in explained], "date"]
-        for e in ev.itertuples():
-            before = g[g["date"] < e.ex_date]["close"]
-            after = g[g["date"] >= e.ex_date]["close"]
-            observed = before.iloc[-1] / after.iloc[0] if len(before) and len(after) else np.nan
-            applied.append({"company": c, "symbol": e.symbol, "ex_date": e.ex_date,
-                            "purpose": e.purpose, "factor": e.factor,
-                            "observed_price_ratio": round(observed, 3)})
 
     for name, days in HORIZONS.items():
         rets, notes = [], []
@@ -327,10 +348,20 @@ def returns_after_listing(prices: pd.DataFrame, listings: pd.DataFrame,
         out[f"note_{name}"] = notes
     out["last_seen"] = out["company"].map(p.groupby("company")["date"].max())
     out["symbols"] = out["company"].map(p.groupby("company")["symbol"].agg(lambda s: " > ".join(dict.fromkeys(s))))
-    return out, pd.DataFrame(applied)
+    return out, pd.DataFrame(applied, columns=["company", "symbol", "ex_date", "purpose", "factor",
+                                               "observed_price_ratio", "applied"])
 
 
 # ---------------------------------------------------------------------- run
+
+def warn_about_gaps(prices: pd.DataFrame, bse: pd.DataFrame) -> None:
+    """Say so when a trading day is missing from the files."""
+    for day in nse_bhavcopy.sessions_missing(prices):
+        print(f"NSE's previous closes on {day:%Y-%m-%d} don't match the last file: a session before it is missing")
+    nse_days = set(prices.loc[prices["date"] <= bse["date"].max(), "date"])
+    for day in sorted(nse_days ^ set(bse["date"])):
+        print(f"{day:%Y-%m-%d} is missing from {'BSE' if day in nse_days else 'NSE'}'s price files")
+
 
 def run(year: int) -> pd.DataFrame:
     start, end = dt.date(year - 1, 12, 1), dt.date(year + 1, 12, 31)
@@ -345,6 +376,7 @@ def run(year: int) -> pd.DataFrame:
 
     new = find_new_listings(prices, year)
     bse = bse_bhavcopy.load_range(start, dt.date(year, 12, 31))
+    warn_about_gaps(prices, bse)
     new["bse_status"] = confirm_on_bse(new, bse, bse_bhavcopy.latest_isin_map())
     new.loc[new["bse_status"] == "already traded on BSE", "likely_ipo"] = False
     new.loc[new["bse_status"] == "already traded on BSE", "not_ipo_reasons"] = "already traded on BSE"
@@ -365,6 +397,13 @@ def run(year: int) -> pd.DataFrame:
     if not complete:
         print(f"BSE notices for {year} are not all downloaded: demergers may be counted as IPOs")
     new = apply_notices(new, notices, bse, complete)
+    dropped = new[new["not_ipo_reasons"] == "no BSE IPO notice"]
+    if len(dropped):  # an IPO whose notice we failed to read would show up here
+        print("Not counted, for lack of a BSE IPO notice: " + ", ".join(dropped["symbol"]))
+    alone = new[new["likely_ipo"] & (new["board"] == "Mainboard") & (new["ipo_basis"] != "BSE IPO notice")]
+    if len(alone):
+        print("Mainboard, counted on NSE's price files alone: "
+              + ", ".join(f"{r.symbol} ({r.bse_status})" for r in alone.itertuples()))
     result, applied = returns_after_listing(prices, new[new["likely_ipo"]], actions, indices)
 
     WORK_DIR.mkdir(parents=True, exist_ok=True)

@@ -58,6 +58,11 @@ def test_nse_only_listings_keep_the_price_file_rules(board, bse):
     assert row["likely_ipo"] and row["ipo_basis"] == "NSE price files" and row["issue_price"] == 149.0
 
 
+def test_a_price_match_alone_does_not_drop_a_listing():
+    row = _apply(_new("X", "INE000A01010", "2017-06-30", 149.0, 261.6, bse="new on BSE same day (price match)"))
+    assert row["likely_ipo"]
+
+
 def test_listing_day_comes_from_bse_when_nse_starts_later():
     bse = pd.DataFrame({"date": pd.to_datetime(["2020-10-01", "2020-10-05"]), "symbol": ["543232", "543232"],
                         "open": [1518.0, 1421.5], "high": [1550.0, 1459.0], "low": [1306.2, 1377.0],
@@ -117,3 +122,15 @@ def test_sme_prices_come_from_the_daily_archive(tmp_path, monkeypatch):
                     "       403.00,                   846300.00,2100,N, ,7,       403.00,       403.00\n")
     got = nse_pr.load_sme_prices(dt.date(2012, 9, 1), dt.date(2012, 9, 30))
     assert got[["symbol", "prev_close", "close", "volume"]].values.tolist() == [["THEJO", 402.0, 403.0, 2100]]
+
+
+def test_anchor_notices_match_by_near_spelling_and_nse_list():
+    from pipeline import notice_coverage
+    from pipeline.bse_notices import name_key
+    anchors = pd.DataFrame({"company": ["Loveable Lingerie Limited", "GNA Axles Limited", "BSE Limited", "Never Listed Ltd"]})
+    anchors["key"] = anchors["company"].map(name_key)
+    notices = pd.DataFrame({"company": ["Lovable Lingerie Limited", "G N A Axles Limited"], "isin": ["INE597L01014", "INE934S01014"]})
+    notices["key"] = notices["company"].map(name_key)
+    nse = pd.DataFrame({"name": ["BSE Limited"], "isin": ["INE118H01025"]})
+    got = notice_coverage.match_anchors(anchors, notices, nse)
+    assert got.fillna("").tolist() == ["INE597L01014", "INE934S01014", "INE118H01025", ""]

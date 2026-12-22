@@ -408,3 +408,52 @@ def test_get_retries_a_server_error(monkeypatch):
     session = _FakeSession(503, 200)
     assert bse_notices._get(session, "https://example.invalid/").status_code == 200
     assert session.calls == 2
+
+
+def test_parse_listing_shares_wordings_group_and_mistyped_year():
+    def shares(text):
+        return bse_notices.parse_listing(_listing("Listing of Equity Shares of X Limited", text + " Issue Price Rs. 50/-"))["shares"]
+    assert shares("1 ,55,26,400 equity shares of Rs. 10/- each fully paid up") == 15526400  # Channel Nine, 2013
+    assert shares("169,843,538 Equity Shares of face value of Rs.1/- each") == 169843538    # L&T Infotech, 2016
+    assert shares("134,811,530 Equity Shares of Re. 1 each") == 134811530                   # Varroc, 2018
+    n = bse_notices.parse_listing(_listing(  # Apollo Micro Systems; BSE corrected the year in 20180123-4
+        "Listing of Equity Shares of Apollo Micro Systems Limited",
+        "with effect from Monday, January 22, 2018 in Group B Issue Price Rs. 275/- "
+        "Date of Allotment in the public issue: January 18, 2017"))
+    assert (n["group"], n["allotment_date"]) == ("B", dt.date(2018, 1, 18))
+
+
+def _anchor(subject, content, attachments=()):
+    return bse_notices.parse_anchor({"notice": "20200101-1", "subject": subject, "content": content,
+                                     "attachments": [{"name": n, "url": n} for n in attachments]})
+
+
+def test_parse_anchor_spaced_number_follow_ons_and_corrigendum():
+    text = "6,13, 200 equity shares have been subscribed today at Rs. 100/- per equity share."  # Shri Balaji Valve
+    n = _anchor("Public Issue of X Limited- Allocation to Anchor Investors", text,
+                ["X_Corrigendum_Notice.pdf", "X_Intimation.pdf"])  # IEX, 2017
+    assert (n["anchor_shares"], n["letter_url"]) == (613200, "X_Intimation.pdf")
+    assert _anchor("Public Issue of TATA Steel Limited (FPO) - Allocation to Anchor Investors", text) is None
+    assert _anchor("Public Issue of Standard Chartered PLC - Allocation to Anchor Investors",
+                   "3,60,00,000 IDRs have been subscribed today at Rs.104/- per IDR.") is None
+
+
+@pytest.mark.parametrize("day, numbers, expected", [
+    (dt.date(2014, 8, 26), [1, *range(20, 60)], 41),  # a gap after the first notice
+    (dt.date(2014, 8, 30), [1, 2], 2),                # a Saturday is not searched further
+])
+def test_fetch_day_looks_past_a_gap_on_a_short_weekday(day, numbers, expected, tmp_path, monkeypatch):
+    asked = []
+
+    def fake_get(session, url):
+        n = int(url.rsplit("-", 1)[1])
+        asked.append(n)
+        r = requests.Response()
+        r._content = str(n).encode()
+        return r
+    monkeypatch.setattr(bse_notices, "RAW_DIR", tmp_path)
+    monkeypatch.setattr(bse_notices, "_get", fake_get)
+    monkeypatch.setattr(bse_notices.time, "sleep", lambda s: None)
+    monkeypatch.setattr(bse_notices, "parse_notice", lambda text: {"notice": text} if int(text) in numbers else None)
+    assert bse_notices.fetch_day(day, None) == expected
+    assert max(asked) <= bse_notices.LOOK_FURTHER_TO
