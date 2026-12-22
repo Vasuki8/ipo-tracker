@@ -423,6 +423,14 @@ def test_parse_listing_shares_wordings_group_and_mistyped_year():
     assert (n["group"], n["allotment_date"]) == ("B", dt.date(2018, 1, 18))
 
 
+def test_parse_listing_with_last_years_date():
+    # Fabino Life Sciences: notice of 12 Jan 2022, "effective from Thursday January 13, 2021".
+    notice = _listing("Listing of Equity Shares of Fabino Life Sciences Limited",
+                      "effective from Thursday January 13, 2021, the Equity Shares shall be listed Issue Price Rs. 36/-")
+    assert bse_notices.parse_listing({**notice, "notice": "20220112-10"})["listing_date"] == dt.date(2022, 1, 13)
+    assert bse_notices.parse_listing({**notice, "notice": "20210112-10"})["listing_date"] == dt.date(2021, 1, 13)
+
+
 def _anchor(subject, content, attachments=()):
     return bse_notices.parse_anchor({"notice": "20200101-1", "subject": subject, "content": content,
                                      "attachments": [{"name": n, "url": n} for n in attachments]})

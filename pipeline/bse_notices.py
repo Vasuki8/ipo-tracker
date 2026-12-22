@@ -264,6 +264,10 @@ def parse_listing(notice: dict) -> dict | None:
               or _search(r"\b((?:\d{1,2}\s*,\s*)*\d[\d,]{3,})\s*e\s?quity\s*shares of (?:face value of\s*)?R[se]\b", text))
     listed = _date_after(r"(?:effective from|with effect from)\s+[A-Za-z ]+?day\s*,?", text)
     allotted = _date_after(r"Date of Allotment(?: in the public issue)?\s*:?", text)
+    # A January listing with last year's date typed for the listing (Fabino Life Sciences, 2022).
+    issued = re.match(r"(\d{4})(\d\d)(\d\d)-", notice["notice"])
+    if listed and issued and 340 <= (dt.date(*map(int, issued.groups())) - listed).days <= 366:
+        listed = listed.replace(year=listed.year + 1)
     # A January listing with last year's date typed for the allotment. BSE corrected Apollo Micro
     # Systems' (2018) in notice 20180123-4; Manoj Ceramic's (2024) is the same slip.
     if listed and allotted and 360 <= (listed - allotted).days <= 385:

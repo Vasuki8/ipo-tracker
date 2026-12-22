@@ -65,6 +65,8 @@ def _days(start: dt.date, end: dt.date):
 EXTRA_ACTIONS = [
     # Board approval in PR20250211, record date in PR20250320; the share count doubled on 2 Apr 2025.
     ("SAHAJSOLAR", "2025-04-02", "BONUS 1:1 (from NSE's announcements)", 1.0, 2.0),
+    # Inferred: opened at 91.10 after closing at 455, and the ISIN changed the next day, as it does in a split.
+    ("DUGLOBAL", "2022-06-30", "FV SPLIT RS.10 TO RS.2 (inferred from price and ISIN)", 5.0, 1.0),
 ]
 
 
