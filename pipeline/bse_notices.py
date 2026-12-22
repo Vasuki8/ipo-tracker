@@ -14,6 +14,9 @@ Two notice types matter for IPOs:
   price, with the company's allocation letter attached (it names every anchor
   investor and the lead managers).
 
+This address holds notices up to 13 March 2026. BSE's notices page lists "Notices Prior to 14/03/2026"
+separately; later ones are at an address we don't have yet.
+
 Usage:
   python -m pipeline.bse_notices fetch --start 2023-12-15 --end 2024-12-31
 """
@@ -120,8 +123,9 @@ def fetch_day(day: dt.date, session: requests.Session) -> int:
             found.append(notice)
         time.sleep(DELAY_S)
     if not found and _was_trading_day(day):
-        # Every trading day from 2010 to 2024 has notices. On 22 Dec 2026 BSE began answering 200 with
-        # pages that held none, and 31 trading days were saved as empty before anyone noticed.
+        # Every trading day from 2010 to 2024 has notices. BSE moved its notices on 14 Mar 2026: this
+        # address still answers 200 for later dates, but the pages are empty, and 31 trading days
+        # were saved as having none before anyone noticed.
         raise SystemExit(f"Stopping: no notices on {day}, a trading day. BSE may have moved the page or "
                          f"stopped serving us. Last page began: {page_text(r.text)[:200]!r}")
     target.parent.mkdir(parents=True, exist_ok=True)

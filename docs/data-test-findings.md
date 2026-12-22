@@ -254,7 +254,10 @@ Estimated from this test: roughly 100 KB (NSE), 250 KB (BSE) and 380 KB (NSE cor
 4. **Lead managers:** anchor letters name them for only 25 of 115 IPOs in 2024 and none of 26 in 2010. Options: parse lead managers' track records bank by bank, OCR the 67 scanned letters (they'd still often not name them), or a licensed feed.
 
 ## Suggested next steps
-1. Add 2025 and 2026 to the lists (2010–2024 are done: see "Year by year"). Price files for both years are complete. BSE's notices stop at 13 March 2026: on 22 Dec 2026 its notice pages began coming back with no notice in them, for days that do have notices, and a separate request was refused (403). The download is stopped until it's clear whether BSE moved the page or stopped serving us; 2025's notices were not started. Without them, IPOs on NSE can still be found from the price files, but SME IPOs only on BSE would have no issue price.
+1. Add 2025 and 2026 to the lists (2010–2024 are done: see "Year by year"). Price files for both years are complete.
+   - **BSE's notices:** we have 1 January to 13 March 2026. BSE changed its notice system on 14 March 2026: its notices page lists "Notices Prior to 14/03/2026" separately, and the old address gives empty pages for later dates, in an ordinary browser too. Notices from 2025 should still be at the old address but were not started. For later ones we need the new address. One test request sent without our usual client name was refused (403).
+   - **Provisional lists from the price files alone:** 2025 has 104 mainboard and 117 SME IPOs on NSE, against 103 and 117 in NSE's own report. Two of our 104 are demergers that the notices would remove (ITC Hotels and OneSource), so one IPO is missing and not yet identified. 2026 up to 18 December has 127 mainboard and 75 SME; published mainboard counts range from 122 to 126. The 11 mainboard IPOs of 2026 that have a BSE notice all agree on price and date.
+   - **Not on the website yet.** SME IPOs only on BSE have no issue price without the notices.
 2. Work out returns for the 564 IPOs listed only on BSE.
 3. Add the 10 busiest lead managers' sites and measure how much of mainboard issue size and subscription they cover.
 4. Decide whether to add a size-matched or total-return benchmark next to the Nifty 500.
