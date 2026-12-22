@@ -14,8 +14,8 @@ Two notice types matter for IPOs:
   price, with the company's allocation letter attached (it names every anchor
   investor and the lead managers).
 
-This address holds notices up to 13 March 2026. BSE's notices page lists "Notices Prior to 14/03/2026"
-separately; later ones are at an address we don't have yet.
+This address holds notices up to 13 March 2026. Later ones are PDFs at another
+address: see bse_notice_pdfs.py, which saves them in the same form.
 
 Usage:
   python -m pipeline.bse_notices fetch --start 2023-12-15 --end 2024-12-31
@@ -46,6 +46,7 @@ MAX_PER_DAY = 400
 FEW_NOTICES = 10
 LOOK_FURTHER_TO = 100
 REFUSED = {403, 429}
+NEW_SYSTEM = dt.date(2026, 3, 14)  # from this day BSE publishes notices as PDFs, at another address
 
 _FIELDS = re.compile(r"Notice No\.\s*(\S+)\s*Notice Date\s*(.*?)\s*Category\s*(.*?)\s*Segment\s*(.*?)"
                      r"\s*Subject\s*(.*?)\s*Content\s*(.*)")
@@ -75,8 +76,9 @@ def parse_notice(page: str) -> dict | None:
             "subject": subject, "content": content, "attachments": attachments}
 
 
-def _get(session: requests.Session, url: str) -> requests.Response:
-    """Fetch a page, retrying dropped connections and server errors but never a refusal."""
+def _get(session: requests.Session, url: str, missing: frozenset[int] = frozenset()) -> requests.Response:
+    """Fetch a page, retrying dropped connections and server errors but never a refusal.
+    A status in `missing` is an answer (no such notice), not an error."""
     for attempt in range(4):
         try:
             r = session.get(url, timeout=60)
@@ -85,7 +87,7 @@ def _get(session: requests.Session, url: str) -> requests.Response:
                 raise
             reason = type(exc).__name__
         else:
-            if r.status_code == 200:
+            if r.status_code == 200 or r.status_code in missing:
                 return r
             reason = r.status_code
             if r.status_code in REFUSED:
@@ -102,15 +104,11 @@ def _was_trading_day(day: dt.date) -> bool:
     return nse_bhavcopy.path_for(day).exists() or bse_bhavcopy.path_for(day).exists()
 
 
-def fetch_day(day: dt.date, session: requests.Session) -> int:
-    """Scan one day's notices and save them. Returns the number found."""
-    target = path_for(day)
-    if target.exists():
-        return -1
+def scan_day(day: dt.date, ask) -> list:
+    """Every notice of a day. ask(n) returns notice n, or None and what BSE sent instead."""
     found, empty = [], 0
     for n in range(1, MAX_PER_DAY):
-        r = _get(session, URL.format(day=day, n=n))
-        notice = parse_notice(r.text)
+        notice, instead = ask(n)
         if notice is None:
             empty += 1
             few = day.weekday() < 5 and len(found) < FEW_NOTICES
@@ -118,8 +116,6 @@ def fetch_day(day: dt.date, session: requests.Session) -> int:
                 break
         else:
             empty = 0
-            notice["n"] = n
-            notice["html"] = r.text
             found.append(notice)
         time.sleep(DELAY_S)
     if not found and _was_trading_day(day):
@@ -127,17 +123,37 @@ def fetch_day(day: dt.date, session: requests.Session) -> int:
         # address still answers 200 for later dates, but the pages are empty, and 31 trading days
         # were saved as having none before anyone noticed.
         raise SystemExit(f"Stopping: no notices on {day}, a trading day. BSE may have moved the page or "
-                         f"stopped serving us. Last page began: {page_text(r.text)[:200]!r}")
+                         f"stopped serving us. Last page began: {page_text(instead)[:200]!r}")
+    return found
+
+
+def fetch_day(day: dt.date, session: requests.Session) -> int:
+    """Scan one day's notices and save them. Returns the number found."""
+    target = path_for(day)
+    if target.exists():
+        return -1
+
+    def ask(n):
+        r = _get(session, URL.format(day=day, n=n))
+        notice = parse_notice(r.text)
+        return (None, r.text) if notice is None else ({**notice, "n": n, "html": r.text}, None)
+    save_day(day, found := scan_day(day, ask))
+    return len(found)
+
+
+def save_day(day: dt.date, found: list[dict]) -> None:
+    target = path_for(day)
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_suffix(".tmp")
     with gzip.open(tmp, "wt", encoding="utf-8") as fh:
         for notice in found:
             fh.write(json.dumps(notice, ensure_ascii=False) + "\n")
     tmp.rename(target)
-    return len(found)
 
 
 def fetch_range(start: dt.date, end: dt.date) -> None:
+    if end >= NEW_SYSTEM:
+        raise SystemExit(f"Notices from {NEW_SYSTEM} on are PDFs: use python -m pipeline.bse_notice_pdfs")
     session = requests.Session()
     session.headers["User-Agent"] = UA
     day = start

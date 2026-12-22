@@ -1,10 +1,11 @@
 """Unit tests for parsing BSE notices. Texts follow real notices from October 2024."""
 import datetime as dt
+import zipfile
 
 import pytest
 import requests
 
-from pipeline import bse_notices
+from pipeline import bse_notice_pdfs, bse_notices
 
 LISTING_PAGE = """<table>
 <tr><td>Notice No.</td><td>20241010-39</td></tr>
@@ -490,3 +491,38 @@ def test_fetch_day_stops_when_a_trading_day_has_no_notices(traded, tmp_path, mon
     else:
         assert bse_notices.fetch_day(day, None) == 0   # a holiday
         assert bse_notices.path_for(day).exists()
+
+
+def _pdf_day(monkeypatch, tmp_path, answers):
+    """Run bse_notice_pdfs.fetch_day against {number: (status, body)}; other numbers answer 404."""
+    def request(session, url, missing=frozenset()):
+        r = requests.Response()
+        r.status_code, r._content = answers.get(int(url.rsplit("-", 1)[1][:-4]), (404, b"not found"))
+        r.url = url
+        return r
+    monkeypatch.setattr(bse_notice_pdfs, "PDF_DIR", tmp_path / "pdfs")
+    monkeypatch.setattr(bse_notices.nse_bhavcopy, "RAW_DIR", tmp_path / "nse")
+    monkeypatch.setattr(bse_notices.bse_bhavcopy, "RAW_DIR", tmp_path / "bse")
+    monkeypatch.setattr(bse_notices, "_get", request)
+    monkeypatch.setattr(bse_notices.time, "sleep", lambda s: None)
+    return bse_notice_pdfs.fetch_day(dt.date(2026, 3, 14), None)
+
+
+def test_pdf_notices_are_saved_as_sent(tmp_path, monkeypatch):
+    assert _pdf_day(monkeypatch, tmp_path, {1: (200, b"%PDF-1"), 3: (200, b"%PDF-3")}) == 2
+    with zipfile.ZipFile(bse_notice_pdfs.zip_for(dt.date(2026, 3, 14))) as z:
+        assert z.namelist() == ["20260314-1.pdf", "20260314-3.pdf"]
+        assert z.read("20260314-3.pdf") == b"%PDF-3"
+
+
+def test_pdf_fetch_stops_on_a_page_that_is_not_a_notice(tmp_path, monkeypatch):
+    with pytest.raises(SystemExit, match="is not a PDF"):
+        _pdf_day(monkeypatch, tmp_path, {1: (200, b"<html>Home</html>")})
+    assert not bse_notice_pdfs.zip_for(dt.date(2026, 3, 14)).exists()
+
+
+def test_get_takes_a_404_as_an_answer_only_when_told_to(monkeypatch):
+    monkeypatch.setattr(bse_notices.time, "sleep", lambda s: None)
+    session = _FakeSession(404)
+    assert bse_notices._get(session, "https://example.invalid/", missing=frozenset({404})).status_code == 404
+    assert session.calls == 1
