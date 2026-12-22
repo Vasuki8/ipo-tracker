@@ -1,0 +1,155 @@
+---
+/** What Rs 100 at the issue price was worth, next to the same money in the Nifty 500. */
+import type { Path } from '../lib/types';
+import { thin, ticks } from '../lib/axis';
+import { num } from '../lib/format';
+
+interface Props { name: string; listed: string; path: Path }
+const { name, listed, path } = Astro.props;
+const keep = thin(path.v, 420);
+const d = keep.map((i) => path.d[i]!);
+const v = keep.map((i) => path.v[i]!);
+const b = keep.map((i) => path.b[i]!);
+
+const marks = ticks(Math.max(...v, ...b));
+const top = marks.at(-1)!;
+const roomForPaid = marks.every((m) => Math.abs(m - 100) / top > 0.07);
+const first = d[0]!;
+const span = d.at(-1)! - first;
+const x = (day: number) => ((day - first) / span) * 1000;
+const y = (value: number) => 400 - (value / top) * 400;
+const line = (values: number[]) => values.map((q, i) => `${i ? 'L' : 'M'}${x(d[i]!).toFixed(1)} ${y(q).toFixed(1)}`).join('');
+
+const start = Date.parse(listed);
+const firstYear = new Date(start).getUTCFullYear();
+const lastYear = new Date(start + d.at(-1)! * 864e5).getUTCFullYear();
+const step = Math.ceil((lastYear - firstYear) / 8) || 1;
+const yearMarks = Array.from({ length: lastYear - firstYear }, (_, i) => firstYear + 1 + i)
+  .filter((yr) => (lastYear - yr) % step === 0)
+  .map((yr) => ({ yr, at: ((Date.UTC(yr, 0, 1) - start) / 864e5 - first) / span }))
+  .filter((m) => m.at > 0.03 && m.at < 0.97);
+
+// Names at the line ends, kept from sitting on each other.
+const ends = [{ name, value: v.at(-1)!, us: true }, { name: 'Nifty 500', value: b.at(-1)!, us: false }]
+  .map((e) => ({ ...e, at: (1 - e.value / top) * 100 })).sort((p, q) => p.at - q.at);
+const gap = 13;
+if (ends[1]!.at - ends[0]!.at < gap) {
+  const mid = Math.min(100 - gap / 2, Math.max(gap / 2, (ends[0]!.at + ends[1]!.at) / 2));
+  [ends[0]!.at, ends[1]!.at] = [mid - gap / 2, mid + gap / 2];
+}
+---
+<figure class="value-chart" data-value-chart data-listed={listed} data-name={name}>
+  <figcaption>What ₹100 at the issue price was worth</figcaption>
+  <div class="frame">
+    <div class="plot" tabindex="0" role="group" aria-roledescription="chart"
+      aria-label={`Value of ₹100 in ${name} and in the Nifty 500, by week. Use the left and right arrow keys to read values.`}>
+      {marks.map((m) => (
+        <div class:list={['level', { base: m === 0 }]} style={`inset-block-start:${(1 - m / top) * 100}%`}><span>₹{num(m)}</span></div>
+      ))}
+      <div class="level paid" style={`inset-block-start:${(1 - 100 / top) * 100}%`}>{roomForPaid && <span>₹100</span>}</div>
+      <svg viewBox="0 0 1000 400" preserveAspectRatio="none" aria-hidden="true">
+        <path class="index" d={line(b)} />
+        <path class="us" d={line(v)} />
+      </svg>
+      <div class="cross" data-cross hidden><i class="us"></i><i class="index"></i></div>
+      <div class="tip" data-tip hidden></div>
+    </div>
+    <div class="ends" aria-hidden="true">
+      {ends.map((e) => (
+        <p class:list={{ us: e.us }} style={`inset-block-start:${e.at}%`}><span>{e.name}</span><strong>₹{num(e.value)}</strong></p>
+      ))}
+    </div>
+    <div class="years" aria-hidden="true">
+      {yearMarks.map((m, i) => <span class:list={{ spare: yearMarks.length > 5 && (yearMarks.length - 1 - i) % 2 }} style={`inset-inline-start:${m.at * 100}%`}>{m.yr}</span>)}
+    </div>
+  </div>
+  <p class="visually-hidden" role="status" data-status></p>
+  <script is:inline type="application/json" data-path set:html={JSON.stringify({ d, v, b, top })} />
+</figure>
+
+<style>
+  @media (max-width: 44rem) { .spare { display: none; } }
+  figcaption { font-weight: 500; margin-block-end: 1.25rem; }
+  .frame { display: grid; grid-template-columns: 1fr clamp(6.25rem, 18vw, 10rem); grid-template-rows: clamp(15rem, 38vw, 24rem) 1.75rem; column-gap: 0.75rem; }
+  .plot { position: relative; margin-inline-start: 3.25rem; touch-action: pan-y; }
+  .level { position: absolute; inset-inline: 0; border-block-start: 1px solid var(--line); }
+  .level span { position: absolute; inset-inline-end: calc(100% + 0.5rem); translate: 0 -50%; font-size: 0.875rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .level.base { border-color: var(--ink-2); }
+  .level.paid { border-block-start: 1.5px dashed var(--ink-2); }
+  svg { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; overflow: visible; }
+  path { fill: none; vector-effect: non-scaling-stroke; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  path.us { stroke: var(--ink); stroke-width: 2.25; }
+  path.index { stroke: var(--series-index); }
+  .value-chart { --series-index: light-dark(#8b909c, #868c99); }
+  .ends { position: relative; }
+  .ends p { position: absolute; inset-inline: 0; translate: 0 -50%; line-height: 1.15; font-size: 0.9375rem; color: var(--ink-2); }
+  .ends span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ends strong { font-weight: 600; font-size: 1.125rem; }
+  .ends .us { color: var(--ink); }
+  .years { position: relative; margin-inline-start: 3.25rem; }
+  .years span { position: absolute; inset-block-start: 0.375rem; translate: -50% 0; font-size: 0.875rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .cross { position: absolute; inset-block: 0; inline-size: 0; border-inline-start: 1px solid var(--ink-2); pointer-events: none; }
+  .cross[hidden] { display: none; }
+  .cross i { position: absolute; inline-size: 10px; block-size: 10px; margin: -5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface); }
+  .cross i.us { background: var(--ink); }
+  .cross i.index { background: var(--series-index); }
+  @media (max-width: 40rem) {
+    .plot, .years { margin-inline-start: 2.75rem; }
+    .level span { inset-inline-end: calc(100% + 0.375rem); font-size: 0.8125rem; }
+  }
+</style>
+
+<script>
+  import { date, num } from '../lib/format';
+
+  for (const fig of document.querySelectorAll<HTMLElement>('[data-value-chart]')) {
+    const { d, v, b, top } = JSON.parse(fig.querySelector('[data-path]')!.textContent!) as { d: number[]; v: number[]; b: number[]; top: number };
+    const plot = fig.querySelector<HTMLElement>('.plot')!;
+    const cross = fig.querySelector<HTMLElement>('[data-cross]')!;
+    const tip = fig.querySelector<HTMLElement>('[data-tip]')!;
+    const status = fig.querySelector('[data-status]')!;
+    const [us, ix] = cross.querySelectorAll<HTMLElement>('i');
+    const start = Date.parse(fig.dataset.listed!);
+    const span = d.at(-1)! - d[0]!;
+    let at = -1;
+
+    const show = (i: number, speak = false) => {
+      at = i;
+      cross.hidden = tip.hidden = i < 0;
+      if (i < 0) return;
+      const left = ((d[i]! - d[0]!) / span) * plot.clientWidth;
+      cross.style.insetInlineStart = `${left}px`;
+      us!.style.insetBlockStart = `${(1 - v[i]! / top) * 100}%`;
+      ix!.style.insetBlockStart = `${(1 - b[i]! / top) * 100}%`;
+      const when = document.createElement('strong');
+      when.textContent = d[i]! < 0 ? 'Issue price' : date(new Date(start + d[i]! * 864e5).toISOString().slice(0, 10));
+      const name = `${fig.dataset.name}: ₹${num(v[i]!)}`;
+      const index = `Nifty 500: ₹${num(b[i]!)}`;
+      tip.replaceChildren(when, name, document.createElement('br'), index);
+      const w = tip.offsetWidth;
+      const x = left + 14 + w > plot.clientWidth ? left - w - 14 : left + 14;
+      tip.style.transform = `translate(${Math.max(0, x)}px, 0)`;
+      if (speak) status.textContent = `${when.textContent}. ${name}. ${index}.`;
+    };
+    const near = (ev: PointerEvent) => {
+      const box = plot.getBoundingClientRect();
+      const day = d[0]! + ((ev.clientX - box.left) / box.width) * span;
+      let i = d.findIndex((q) => q >= day);
+      if (i < 0) i = d.length - 1;
+      return i > 0 && day - d[i - 1]! < d[i]! - day ? i - 1 : i;
+    };
+    plot.addEventListener('pointermove', (ev) => show(near(ev)));
+    plot.addEventListener('pointerdown', (ev) => show(near(ev)));
+    plot.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') show(-1); });
+    plot.addEventListener('blur', () => show(-1));
+    plot.addEventListener('keydown', (ev) => {
+      const by = { ArrowLeft: -1, ArrowRight: 1, PageUp: -13, PageDown: 13 }[ev.key];
+      if (by) show(Math.min(d.length - 1, Math.max(0, (at < 0 ? d.length : at) + by)), true);
+      else if (ev.key === 'Home') show(0, true);
+      else if (ev.key === 'End') show(d.length - 1, true);
+      else if (ev.key === 'Escape') show(-1);
+      else return;
+      ev.preventDefault();
+    });
+  }
+</script>

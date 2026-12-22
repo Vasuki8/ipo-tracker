@@ -1,0 +1,47 @@
+---
+import type { Ipo } from '../lib/types';
+import { date, pct, rupees } from '../lib/format';
+import Return from './Return.astro';
+
+interface Props { id: string; caption: string; ipos: Ipo[]; periods?: ('1y' | '3y' | '5y' | '10y')[] }
+const { id, caption, ipos, periods = ['1y', '3y', '5y'] } = Astro.props;
+const label = { '1y': '1 year', '3y': '3 years', '5y': '5 years', '10y': '10 years' };
+const used = periods.filter((p) => ipos.some((d) => d[`r${p}`] !== undefined));
+const returns = ipos.some((d) => d.rNow !== undefined);
+---
+<div class="table-wrap" role="region" aria-labelledby={`${id}-caption`} tabindex="0">
+  <table id={id} data-sortable style={returns ? '--table-min:44rem' : '--table-min:30rem'}>
+    <caption id={`${id}-caption`}>{caption}</caption>
+    <thead>
+      <tr>
+        <th scope="col"><button type="button" commandfor={id} command="--sort" aria-description="Sortable">Company</button></th>
+        <th scope="col" aria-sort="ascending"><button type="button" commandfor={id} command="--sort" aria-description="Sortable">Listed</button></th>
+        <th scope="col" data-type="number"><button type="button" commandfor={id} command="--sort" aria-description="Sortable">Issue price</button></th>
+        <th scope="col" data-type="number"><button type="button" commandfor={id} command="--sort" aria-description="Sortable">{returns ? 'First day' : 'First trade'}</button></th>
+        {used.map((p) => (
+          <th scope="col" data-type="number"><button type="button" commandfor={id} command="--sort" aria-description="Sortable">{label[p]}</button></th>
+        ))}
+        {returns && <th scope="col" data-type="number"><button type="button" commandfor={id} command="--sort" aria-description="Sortable">Since listing</button></th>}
+      </tr>
+    </thead>
+    <tbody>
+      {ipos.map((d) => (
+        <tr>
+          <th scope="row"><a href={`/ipo/${d.slug}/`}>{d.name}</a>{d.nameNow && <small>Now {d.nameNow}</small>}</th>
+          <td data-value={d.listed}>{date(d.listed)}</td>
+          <td data-value={d.issue}>{rupees(d.issue)}</td>
+          <td data-value={(returns ? d.gain : d.open) ?? ''}>{returns ? pct(d.gain) : d.open ? rupees(d.open) : '–'}</td>
+          {used.map((p) => <td data-value={d[`r${p}`] ?? ''}><Return ret={d[`r${p}`]} index={d[`n${p}`]} /></td>)}
+          {returns && <td data-value={d.rNow ?? ''}><Return ret={d.rNow} index={d.nNow} /></td>}
+        </tr>
+      ))}
+    </tbody>
+  </table>
+  <p class="visually-hidden" role="status"></p>
+</div>
+
+<script>
+  import { sortInPlace } from '../scripts/sort-table';
+  for (const t of document.querySelectorAll<HTMLTableElement>('table[data-sortable]'))
+    sortInPlace(t, t.parentElement!.querySelector('[role="status"]')!);
+</script>

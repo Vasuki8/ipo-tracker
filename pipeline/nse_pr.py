@@ -71,6 +71,10 @@ EXTRA_ACTIONS = [
     ("MOTISONS", "2024-11-08", "FV SPLIT RS.10 TO RE.1 (from BSE's notice)", 10.0, 1.0),
     # Board approval in PR20230802, allotment in PR20230914; the price halved on 13 Sep 2023.
     ("INFINIUM", "2023-09-13", "BONUS 1:1 (from NSE's announcements)", 1.0, 2.0),
+    # Board approval in PR20230427 (4,35,82,800 new shares on 1,45,27,600), record date in PR20230524.
+    ("DUGLOBAL", "2023-06-02", "BONUS 3:1 (from NSE's announcements)", 1.0, 4.0),
+    # Record date in PR20241017; the price fell to a tenth and the ISIN changed that day.
+    ("WEL", "2024-11-12", "FV SPLIT RS.10 TO RE.1 (from NSE's announcements)", 10.0, 1.0),
 ]
 
 

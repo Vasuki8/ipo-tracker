@@ -1,4 +1,4 @@
-# Data pipeline (feasibility stage)
+# Data pipeline
 
 Builds an IPO list and post-listing returns from files the exchanges publish openly.
 See `docs/data-test-findings.md` for what was tested and what was found.
@@ -63,3 +63,17 @@ Downloads go to `data/raw/` (not committed). Results go to `data/work/`:
 - `nse_ipo_corporate_actions_<year>.csv`: splits and bonuses applied, with the observed price ratio as a check
 - `bse_notice_coverage_<year>.csv`: one row per IPO (NSE IPOs plus BSE-only issues) with the notices' issue price, listing date, lot size, anchor shares and price, and lead managers where the letter names them
 - `bse_other_new_listings_<year>.csv`: every share that first traded on BSE in the year without an IPO listing notice, labelled by the notice that explains it (demerger, rights, relisting and so on). Rows labelled "no notice", "other" or "mentions a public issue" need a look by hand
+
+## For the website
+
+```bash
+# Returns after 1, 3, 5 and 10 years and to the last price file, plus buying later than the issue
+python -m pipeline.long_returns
+```
+
+```bash
+# Writes site/data/*.json (not in git); see site/README.md
+python -m pipeline.export_site
+```
+
+`long_returns` prints every large price jump that no split, bonus or entry in its `EVENTS` list explains. Look each one up in NSE's announcements before publishing. `names` reads full company names from those announcements, because NSE's price files only have short ones.

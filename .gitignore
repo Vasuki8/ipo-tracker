@@ -4,3 +4,8 @@ data/work/
 __pycache__/
 *.pyc
 .venv/
+site/node_modules/
+site/dist/
+site/.astro/
+# Built by pipeline/export_site.py. Not published: exchange-data licensing is not settled.
+site/data/

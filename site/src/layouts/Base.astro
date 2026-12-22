@@ -1,0 +1,124 @@
+---
+import '../styles/global.css';
+import Search from '../components/Search.astro';
+import { INDEXABLE, SITE_NAME } from '../config';
+import { meta } from '../lib/data';
+import { longDate } from '../lib/format';
+
+interface Props {
+  title: string;
+  description: string;
+  /** Pages with too little on them yet to offer to search engines */
+  thin?: boolean;
+  trail?: { name: string; href: string }[];
+}
+const { title, description, thin = false, trail } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const nav = [
+  { name: 'All IPOs', href: '/screener/' },
+  { name: 'By year', href: '/year/' },
+  { name: 'When to buy', href: '/when-to-buy/' },
+  { name: 'Methodology', href: '/methodology/' },
+];
+const crumbs = trail && JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: trail.map((t, i) => ({
+    '@type': 'ListItem', position: i + 1, name: t.name, item: new URL(t.href, Astro.site).href,
+  })),
+}).replaceAll('<', '\\u003c');
+const speculate = JSON.stringify({
+  prefetch: [{ where: { and: [{ href_matches: '/*' }, { not: { href_matches: '/data/*' } }] }, eagerness: 'moderate' }],
+});
+---
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="color-scheme" content="light dark" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    {(!INDEXABLE || thin) && <meta name="robots" content="noindex" />}
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin />
+    {crumbs && <script is:inline type="application/ld+json" set:html={crumbs} />}
+    <script is:inline type="speculationrules" set:html={speculate} />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <div class="wrap bar">
+        <a class="brand" href="/">
+          <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true">
+            <path d="M1 15.5h26" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 2.4" />
+            <circle cx="6" cy="9.5" r="3" fill="var(--ahead)" /><circle cx="14" cy="4.5" r="3" fill="var(--ahead)" />
+            <rect x="11.4" y="19" width="5.2" height="5.2" rx=".8" fill="var(--behind)" />
+            <rect x="19.4" y="20.6" width="5.2" height="5.2" rx=".8" fill="var(--behind)" />
+          </svg>
+          {SITE_NAME}
+        </a>
+        <nav aria-label="Main">
+          <ul>
+            {nav.map((n) => (
+              <li><a href={n.href} aria-current={Astro.url.pathname === n.href ? 'page' : undefined}>{n.name}</a></li>
+            ))}
+          </ul>
+        </nav>
+        <Search />
+      </div>
+    </header>
+    <main id="main" tabindex="-1">
+      {trail && (
+        <nav aria-label="Breadcrumbs" class="wrap breadcrumb">
+          <ol>{trail.map((t, i) => (
+            <li><a href={t.href} aria-current={i === trail.length - 1 ? 'page' : undefined}>{t.name}</a></li>
+          ))}</ol>
+        </nav>
+      )}
+      <slot />
+    </main>
+    <footer>
+      <div class="wrap stack">
+        <p>
+          Prices to {longDate(meta.dataEnd)}, from the files NSE and BSE publish. Returns leave out dividends.{' '}
+          <a href="/methodology/">How we work these out</a>.
+        </p>
+        <p>This is a record of what happened, not advice on what to buy. {SITE_NAME} isn’t connected to NSE, BSE or SEBI.</p>
+      </div>
+    </footer>
+  </body>
+</html>
+
+<style>
+  .skip { position: absolute; inset-inline-start: 1rem; inset-block-start: -4rem; z-index: 5; padding: 0.5rem 1rem; background: var(--surface); }
+  .skip:focus { inset-block-start: 0.5rem; }
+  .top { border-block-end: 1px solid var(--line); }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.75rem; padding-block: 0.5rem; }
+  .brand { display: inline-flex; align-items: center; gap: 0.5rem; min-block-size: 2.75rem; font-weight: 660; font-size: 1.25rem; font-stretch: 88%; color: var(--ink); text-decoration: none; }
+  nav[aria-label='Main'] ul { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+  nav[aria-label='Main'] a { display: inline-flex; align-items: center; min-block-size: 2.75rem; color: var(--ink); text-decoration: none; }
+  nav[aria-label='Main'] a:hover { text-decoration: underline; }
+  nav[aria-label='Main'] a[aria-current] { box-shadow: inset 0 -2px var(--ink); }
+  .bar > :global(search) { margin-inline-start: auto; }
+  main:focus { outline: none; }
+  footer { margin-block-start: 2rem; padding-block: 2rem 3rem; background: var(--surface-2); color: var(--ink-2); font-size: 1rem; }
+
+  .breadcrumb { padding-block: 1rem 0; font-size: 1rem; }
+  .breadcrumb ol { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; }
+  .breadcrumb li + li::before { content: '/' / ''; color: var(--ink-2); margin-inline-end: 0.5rem; }
+  .breadcrumb a { display: inline-flex; align-items: center; min-block-size: 1.75rem; }
+  .breadcrumb a[aria-current] { color: var(--ink); text-decoration: none; font-weight: 500; }
+
+  @media (max-width: 44rem) {
+    .bar { gap: 0 1.25rem; }
+    .bar > :global(search) { order: 2; margin: 0; inline-size: 100%; }
+    nav[aria-label='Main'] { order: 3; inline-size: 100%; }
+    nav[aria-label='Main'] ul { justify-content: space-between; gap: 0 0.75rem; }
+  }
+</style>

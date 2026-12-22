@@ -1,0 +1,10 @@
+---
+/** A return, marked by whether it beat the Nifty 500 over the same days. */
+import { pct } from '../lib/format';
+interface Props { ret?: number; index?: number }
+const { ret, index } = Astro.props;
+const ahead = ret !== undefined && index !== undefined && ret > index;
+---
+{ret === undefined ? <span class="quiet">–</span> : index === undefined ? pct(ret) : (
+  <><span class:list={['mark', { behind: !ahead }]}></span>{pct(ret)}<span class="visually-hidden">{ahead ? ', ahead of' : ', behind'} the Nifty 500</span></>
+)}

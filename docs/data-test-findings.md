@@ -75,6 +75,38 @@ Five separate checks, each working without the others' results, covered 2010–2
 
 **Not verified by any second source:** the issue prices of SME IPOs listed on NSE only, beyond the few recognised from general knowledge (29 SME IPOs were compared, on either exchange). They come from NSE's first-day "previous close", which was right for 495 of the 498 mainboard IPOs that have a notice to compare with.
 
+## Long-term returns (2010–2024 listings, to 21 December 2026)
+
+What the website uses. Returns are from the issue price, count splits and bonuses, leave out dividends, and are compared with the Nifty 500 price index over the same days. Computed by `pipeline/long_returns.py`; its 1-year returns match the ones checked earlier for all 1,087 IPOs on NSE.
+
+Mainboard on NSE
+
+| Held | IPOs | Median return | Nifty 500 median | Below issue price | Beat the Nifty 500 |
+|---|---|---|---|---|---|
+| 30 days | 500 | +13% | +1% | 35% | 63% |
+| 1 year | 500 | +16% | +6% | 41% | 53% |
+| 3 years | 402 | +11% | +40% | 45% | 41% |
+| 5 years | 308 | +14% | +69% | 44% | 38% |
+| 10 years | 160 | -27% | +194% | 58% | 18% |
+| Since listing | 500 | +20% | +89% | 45% | 35% |
+
+SME on NSE
+
+| Held | IPOs | Median return | Nifty 500 median | Below issue price | Beat the Nifty 500 |
+|---|---|---|---|---|---|
+| 30 days | 587 | +18% | +2% | 29% | 66% |
+| 1 year | 587 | +12% | +7% | 40% | 53% |
+| 3 years | 405 | +23% | +40% | 44% | 46% |
+| 5 years | 232 | +97% | +73% | 26% | 54% |
+| 10 years | 33 | +157% | +225% | 21% | 39% |
+| Since listing | 587 | +37% | +54% | 40% | 45% |
+
+- **The fall over time isn't only older IPOs being worse.** Of the 160 mainboard IPOs with ten years behind them, 43% were ahead after one year, 31% after five and 18% after ten.
+- **A few winners carry the total.** Put equal amounts into all 500 mainboard IPOs and the best 50 make 81% of the gain.
+- **Buying after listing did worse.** 53% beat the Nifty 500 over a year from the issue price, 41% from the first day's close, and 33–43% from one to twelve months later (491 mainboard IPOs).
+- **Companies that stopped trading (86)** keep their last price. "Since listing" ends on their last trading day for the index too; ending the index on 21 December 2026 instead would change the result for 3 of them.
+- **Events the split and bonus files don't cover:** demergers, rights issues, consolidations and insolvency relistings are listed by hand in `EVENTS`, from NSE's own announcements. One, AKG Exim's 2022 rights issue, is inferred from its price. Falls smaller than about a quarter with no recorded cause are not looked at one by one.
+
 ## The first two years in detail
 
 | | 2010 | 2024 |
@@ -222,7 +254,8 @@ Estimated from this test: roughly 100 KB (NSE), 250 KB (BSE) and 380 KB (NSE cor
 4. **Lead managers:** anchor letters name them for only 25 of 115 IPOs in 2024 and none of 26 in 2010. Options: parse lead managers' track records bank by bank, OCR the 67 scanned letters (they'd still often not name them), or a licensed feed.
 
 ## Suggested next steps
-1. Run every year from 2010 to 2026 and add 3-, 5- and 10-year horizons and returns to date.
-2. Add 2025 and 2026 to the lists and BSE's notices (2010–2024 are done: see "Year by year").
+1. Add 2025 and 2026 to the lists (downloading; 2010–2024 are done: see "Year by year").
+2. Work out returns for the 564 IPOs listed only on BSE.
 3. Add the 10 busiest lead managers' sites and measure how much of mainboard issue size and subscription they cover.
-4. Settle the benchmark (size-matched, total-return) and the delisting rule.
+4. Decide whether to add a size-matched or total-return benchmark next to the Nifty 500.
+5. Record why each of the 86 companies stopped trading (failed, merged or bought out).
