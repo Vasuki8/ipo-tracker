@@ -67,6 +67,10 @@ EXTRA_ACTIONS = [
     ("SAHAJSOLAR", "2025-04-02", "BONUS 1:1 (from NSE's announcements)", 1.0, 2.0),
     # Inferred: opened at 91.10 after closing at 455, and the ISIN changed the next day, as it does in a split.
     ("DUGLOBAL", "2022-06-30", "FV SPLIT RS.10 TO RS.2 (inferred from price and ISIN)", 5.0, 1.0),
+    # BSE notice 20241024-52: ten Re 1 shares for each Rs 10 share, record date 9 Nov 2024.
+    ("MOTISONS", "2024-11-08", "FV SPLIT RS.10 TO RE.1 (from BSE's notice)", 10.0, 1.0),
+    # Board approval in PR20230802, allotment in PR20230914; the price halved on 13 Sep 2023.
+    ("INFINIUM", "2023-09-13", "BONUS 1:1 (from NSE's announcements)", 1.0, 2.0),
 ]
 
 
