@@ -295,7 +295,7 @@ def parse_anchor(notice: dict) -> dict | None:
     """Anchor allocation from a notice, or None for any other notice (follow-on offers, trusts and
     depository receipts included)."""
     m = _ANCHOR_SUBJECT.search(notice["subject"])
-    if not m or re.search(r"\bFPO\b", notice["subject"]) or _TRUST.search(m.group(2).strip()):
+    if not m or re.search(r"\bFPO\b|\bFurther Public\b", notice["subject"], re.I) or _TRUST.search(m.group(2).strip()):
         return None
     text = notice["content"]
     if notice["notice"] in _FOLLOW_ON_ANCHORS or re.search(r"\bIDRs?\s+have\s+been\s+subscribed", text):

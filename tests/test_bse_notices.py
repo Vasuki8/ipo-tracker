@@ -442,6 +442,7 @@ def test_parse_anchor_spaced_number_follow_ons_and_corrigendum():
                 ["X_Corrigendum_Notice.pdf", "X_Intimation.pdf"])  # IEX, 2017
     assert (n["anchor_shares"], n["letter_url"]) == (613200, "X_Intimation.pdf")
     assert _anchor("Public Issue of TATA Steel Limited (FPO) - Allocation to Anchor Investors", text) is None
+    assert _anchor("Further Public Issue of Adani Enterprises Limited- Allocation to Anchor Investors", text) is None
     assert _anchor("Public Issue of Standard Chartered PLC - Allocation to Anchor Investors",
                    "3,60,00,000 IDRs have been subscribed today at Rs.104/- per IDR.") is None
 
