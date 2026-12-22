@@ -254,7 +254,7 @@ Estimated from this test: roughly 100 KB (NSE), 250 KB (BSE) and 380 KB (NSE cor
 4. **Lead managers:** anchor letters name them for only 25 of 115 IPOs in 2024 and none of 26 in 2010. Options: parse lead managers' track records bank by bank, OCR the 67 scanned letters (they'd still often not name them), or a licensed feed.
 
 ## Suggested next steps
-1. Add 2025 and 2026 to the lists (downloading; 2010–2024 are done: see "Year by year").
+1. Add 2025 and 2026 to the lists (2010–2024 are done: see "Year by year"). Price files for both years are complete. BSE's notices stop at 13 March 2026: on 22 Dec 2026 its notice pages began coming back with no notice in them, for days that do have notices, and a separate request was refused (403). The download is stopped until it's clear whether BSE moved the page or stopped serving us; 2025's notices were not started. Without them, IPOs on NSE can still be found from the price files, but SME IPOs only on BSE would have no issue price.
 2. Work out returns for the 564 IPOs listed only on BSE.
 3. Add the 10 busiest lead managers' sites and measure how much of mainboard issue size and subscription they cover.
 4. Decide whether to add a size-matched or total-return benchmark next to the Nifty 500.

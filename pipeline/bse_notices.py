@@ -30,6 +30,7 @@ from pathlib import Path
 
 import requests
 
+from pipeline import bse_bhavcopy, nse_bhavcopy
 from pipeline.nse_bhavcopy import DELAY_S, UA
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -93,6 +94,11 @@ def _get(session: requests.Session, url: str) -> requests.Response:
     return r
 
 
+def _was_trading_day(day: dt.date) -> bool:
+    """Whether either exchange has a price file for the day. Download those first."""
+    return nse_bhavcopy.path_for(day).exists() or bse_bhavcopy.path_for(day).exists()
+
+
 def fetch_day(day: dt.date, session: requests.Session) -> int:
     """Scan one day's notices and save them. Returns the number found."""
     target = path_for(day)
@@ -113,6 +119,11 @@ def fetch_day(day: dt.date, session: requests.Session) -> int:
             notice["html"] = r.text
             found.append(notice)
         time.sleep(DELAY_S)
+    if not found and _was_trading_day(day):
+        # Every trading day from 2010 to 2024 has notices. On 22 Dec 2026 BSE began answering 200 with
+        # pages that held none, and 31 trading days were saved as empty before anyone noticed.
+        raise SystemExit(f"Stopping: no notices on {day}, a trading day. BSE may have moved the page or "
+                         f"stopped serving us. Last page began: {page_text(r.text)[:200]!r}")
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_suffix(".tmp")
     with gzip.open(tmp, "wt", encoding="utf-8") as fh:

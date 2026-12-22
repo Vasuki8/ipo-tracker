@@ -466,3 +466,27 @@ def test_fetch_day_looks_past_a_gap_on_a_short_weekday(day, numbers, expected, t
     monkeypatch.setattr(bse_notices, "parse_notice", lambda text: {"notice": text} if int(text) in numbers else None)
     assert bse_notices.fetch_day(day, None) == expected
     assert max(asked) <= bse_notices.LOOK_FURTHER_TO
+
+
+@pytest.mark.parametrize("traded", [True, False])
+def test_fetch_day_stops_when_a_trading_day_has_no_notices(traded, tmp_path, monkeypatch):
+    def fake_get(session, url):
+        r = requests.Response()
+        r._content = b"<html>Something else</html>"
+        return r
+    day = dt.date(2026, 3, 16)
+    monkeypatch.setattr(bse_notices, "RAW_DIR", tmp_path / "notices")
+    monkeypatch.setattr(bse_notices.nse_bhavcopy, "RAW_DIR", tmp_path / "nse")
+    monkeypatch.setattr(bse_notices.bse_bhavcopy, "RAW_DIR", tmp_path / "bse")
+    monkeypatch.setattr(bse_notices, "_get", fake_get)
+    monkeypatch.setattr(bse_notices.time, "sleep", lambda s: None)
+    if traded:
+        prices = bse_notices.nse_bhavcopy.path_for(day)
+        prices.parent.mkdir(parents=True)
+        prices.touch()
+        with pytest.raises(SystemExit, match="Something else"):
+            bse_notices.fetch_day(day, None)
+        assert not bse_notices.path_for(day).exists()  # nothing saved, so a later run asks again
+    else:
+        assert bse_notices.fetch_day(day, None) == 0   # a holiday
+        assert bse_notices.path_for(day).exists()
