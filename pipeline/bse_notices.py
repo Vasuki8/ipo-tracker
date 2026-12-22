@@ -26,6 +26,7 @@ import argparse
 import datetime as dt
 import gzip
 import html
+import itertools
 import json
 import re
 import time
@@ -240,6 +241,29 @@ def _date_after(label: str, text: str) -> dt.date | None:
     return None
 
 
+def isin_is_valid(isin: str) -> bool:
+    """Whether an ISIN's last digit is the check digit of the rest (true of every INE code in the price files)."""
+    digits = "".join(str(int(c, 36)) for c in isin[:-1])
+    total = sum(sum(divmod(int(c) * (2 if i % 2 == 0 else 1), 10)) for i, c in enumerate(reversed(digits)))
+    return isin[-1].isdigit() and (total + int(isin[-1])) % 10 == 0
+
+
+_LOOK_ALIKES = {a: pair for pair in ("0O", "1I", "5S", "8B", "2Z") for a in pair}
+
+
+def repair_isin(read: str) -> str | None:
+    """A company's equity ISIN as read from an image, with look-alike characters put right: the fewest
+    changes that give INE + digit + 3 + "01" + digits and a valid check digit. None if two would do."""
+    fits = re.compile(r"INE\d[0-9A-Z]{3}01\d{3}$")
+    options: dict[int, list[str]] = {}
+    for chars in itertools.product(*(_LOOK_ALIKES.get(c, c) for c in read[3:])):
+        candidate = "INE" + "".join(chars)
+        if fits.match(candidate) and isin_is_valid(candidate):
+            options.setdefault(sum(a != b for a, b in zip(candidate, read)), []).append(candidate)
+    best = options[min(options)] if options else []
+    return best[0] if len(best) == 1 else None
+
+
 def parse_listing(notice: dict) -> dict | None:
     """Details from a listing notice for an IPO, or None for any other notice
     (further public offers, rights issues and other listings included).
@@ -277,6 +301,8 @@ def parse_listing(notice: dict) -> dict | None:
         isin = isin_match.group(1) if isin_match else None
     isin = isin.replace(" ", "") if isin else None
     isin = isin if isin and isin.startswith("IN") else None
+    if isin and isin.startswith("INE") and notice.get("from_image"):
+        isin = repair_isin(isin)
     if isin and not isin.startswith("INE"):  # e.g. Social Stock Exchange instruments (INS...)
         return None
     # Some SME notices drop the "Market Lot" label and leave the number after the ISIN.
@@ -345,6 +371,23 @@ def parse_anchor(notice: dict) -> dict | None:
     }
 
 
+def confirm_isin(row: dict) -> dict:
+    """A listing notice read from an image, with the ISIN BSE's price file gives its scrip code on the
+    listing date. Reports a notice it can't confirm: its scrip code or date may be misread."""
+    day = row["listing_date"]
+    if day is None or not row["scrip_code"] or not bse_bhavcopy.path_for(day).exists():
+        print(f"Not confirmed against price files: {row['company']} ({row['notice']}, {day}, {row['scrip_code']})")
+        return row
+    prices = bse_bhavcopy.load_range(day, day)
+    match = prices.loc[prices["symbol"].astype(str) == row["scrip_code"], "isin"]
+    if match.empty:
+        print(f"Scrip code {row['scrip_code']} did not trade on {day}: {row['company']} ({row['notice']})")
+        return row
+    if match.iloc[0] != row["isin"]:
+        print(f"ISIN of {row['company']} ({row['notice']}): read {row['isin']}, BSE's price file has {match.iloc[0]}")
+    return {**row, "isin": match.iloc[0]}
+
+
 def ipo_notices(start: dt.date, end: dt.date) -> tuple["pd.DataFrame", "pd.DataFrame"]:
     """Parsed listing notices (IPOs only) and anchor notices in a date range. A listing
     is marked postponed if BSE later announced a postponement for the same company."""
@@ -352,7 +395,7 @@ def ipo_notices(start: dt.date, end: dt.date) -> tuple["pd.DataFrame", "pd.DataF
     listings, anchors, postponed = [], [], set()
     for notice in load_range(start, end):
         if (row := parse_listing(notice)) is not None:
-            listings.append(row)
+            listings.append(confirm_isin(row) if notice.get("from_image") else row)
         if (m := _POSTPONED_SUBJECT.match(notice["subject"])) is not None:
             postponed.add(name_key(m.group(1)))
         if (row := parse_anchor(notice)) is not None:
@@ -381,8 +424,10 @@ ATTACH_DIR = ROOT / "data" / "raw" / "bse_notice_attachments"
 
 def attachment_path(url: str) -> Path:
     """Where an attachment is kept: files are named by notice and attachment id."""
-    m = re.search(r"id=([\d-]+)&attachedId=([0-9a-f-]+)", url)
-    return ATTACH_DIR / f"{m.group(1)}_{m.group(2)}"
+    if m := re.search(r"id=([\d-]+)&attachedId=([0-9a-f-]+)", url):
+        return ATTACH_DIR / f"{m.group(1)}_{m.group(2)}"
+    # From 14 March 2026: ".../Notices/Attach/Annexures$05b4e641-0ab7-4f38-8e80-463a596c9044.zip"
+    return ATTACH_DIR / re.search(r"\$([0-9a-f-]{36})", url).group(1)
 
 
 def fetch_attachment(url: str, session: requests.Session) -> Path:
