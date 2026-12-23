@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { became, date, dayMonth, made, noticeUrl, ordinal, pct, rupees } from '../src/lib/format';
-import { buyingLater, claim, median, summarise } from '../src/lib/stats';
+import { BUY_POINTS, buyingLater, claim, median, summarise } from '../src/lib/stats';
 import { offsets, position } from '../src/lib/swarm';
 import type { Ipo } from '../src/lib/types';
 import { thin, ticks } from '../src/lib/axis';
@@ -19,13 +19,15 @@ describe('stats', () => {
     expect(s).toMatchObject({ n: 4, below: 1, beat: 1, beatPct: 25, belowPct: 25, median: 7.5 });
   });
   it('compares buying points over the same IPOs', () => {
-    const ipo = (x: Partial<Ipo>) => x as Ipo;
-    const rows = buyingLater([
-      ipo({ r1y: 50, n1y: 10, buy0h1: -5, idx0h1: 10, buy365h1: 1, idx365h1: 0 }),
-      ipo({ r1y: 900, n1y: 10, buy0h1: 800, idx0h1: 10 }), // too recent for the last buying point
-    ], 1);
+    const ipos = [
+      { r1y: 50, n1y: 10, buy0h1: -5, idx0h1: 10, buy365h1: 1, idx365h1: 0 },
+      { r1y: 900, n1y: 10, buy0h1: 800, idx0h1: 10 }, // too recent for the last buying point
+    ] as Partial<Ipo>[] as Ipo[];
+    const rows = buyingLater(ipos, 1);
     expect(rows.map((r) => r.n)).toEqual([1, 1, 0, 0, 0, 1]);
     expect(rows[0]!.median).toBe(50);
+    // Asked for the first two points only, the recent IPO counts too.
+    expect(buyingLater(ipos, 1, BUY_POINTS.slice(0, 2)).map((r) => [r.key, r.n, r.median])).toEqual([['issue', 2, 475], ['0', 2, 397.5]]);
   });
   it('stops the build when a claim fails', () => {
     expect(() => claim(false, 'IPOs always win')).toThrow('IPOs always win');

@@ -48,7 +48,7 @@ claim(pops.every((p) => p.beatPct < 50), 'Whatever the first day did, buyers at 
     {sets.map((s) => (
       <div class="table-wrap set" role="region" aria-labelledby={`cap-${s.board}-${s.hold}`} tabindex="0" data-set={`${s.board}-${s.hold}`}>
         <table>
-          <caption id={`cap-${s.board}-${s.hold}`}>The same {num(s.rows[0]!.n)} {s.board === 'main' ? 'mainboard' : 'SME'} IPOs in every row, held for {s.hold === 1 ? 'a year' : 'three years'} from the day of buying</caption>
+          <caption id={`cap-${s.board}-${s.hold}`}>The same {num(s.rows[0]!.n)} {s.board === 'main' ? 'mainboard' : 'SME'} IPOs in every row, all listed at least {s.hold === 1 ? 'two' : 'four'} years ago, held for {s.hold === 1 ? 'a year' : 'three years'} from the day of buying</caption>
           <thead><tr><th scope="col">Bought at</th><th scope="col" class="text">Beat the Nifty 500</th><th scope="col">Median return</th><th scope="col">Nifty 500</th><th scope="col">Lost money</th></tr></thead>
           <tbody>
             {s.rows.map((r) => (

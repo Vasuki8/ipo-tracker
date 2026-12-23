@@ -54,11 +54,11 @@ export function summarise(pairs: [ret: number | undefined, index: number | undef
 
 export const horizon = (ipos: Ipo[], h: Horizon): Summary => summarise(ipos.map((d) => [d[`r${h}`], d[`n${h}`]]));
 
-/** Every buying point over the same IPOs: those with a result for the latest one. */
-export function buyingLater(ipos: Ipo[], hold: 1 | 3) {
-  const last = BUY_POINTS.at(-1)!.key;
+/** Buying points over the same IPOs: those with a result for the latest point asked for. */
+export function buyingLater(ipos: Ipo[], hold: 1 | 3, points: readonly (typeof BUY_POINTS)[number][] = BUY_POINTS) {
+  const last = points.at(-1)!.key;
   const same = ipos.filter((d) => d[`buy${Number(last)}h${hold}`] !== undefined);
-  return BUY_POINTS.map(({ key, label }) => ({
+  return points.map(({ key, label }) => ({
     key, label,
     ...summarise(same.map((d) => (key === 'issue'
       ? [d[`r${hold}y`], d[`n${hold}y`]]

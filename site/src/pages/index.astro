@@ -5,7 +5,7 @@ import YearTable from '../components/YearTable.astro';
 import Return from '../components/Return.astro';
 import { ipos, mainboard, meta, sme, years } from '../lib/data';
 import { made, num, pct, share } from '../lib/format';
-import { buyingLater, claim, horizon, HORIZONS, summarise } from '../lib/stats';
+import { BUY_POINTS, buyingLater, claim, horizon, HORIZONS, summarise } from '../lib/stats';
 
 const by = Object.fromEntries(HORIZONS.map((h) => [h.key, horizon(mainboard, h.key)]));
 claim(by['30d']!.beatPct > 55 && by['5y']!.beatPct < 45 && by['10y']!.beatPct < 45,
@@ -16,7 +16,8 @@ const old = mainboard.filter((d) => d.r10y !== undefined);
 const same = Object.fromEntries(HORIZONS.map((h) => [h.key, horizon(old, h.key)]));
 claim(same['10y']!.beatPct < same['1y']!.beatPct, 'The same IPOs did worse against the index after ten years than after one.');
 
-const buy = buyingLater(mainboard, 1);
+// The first two points only, so that every IPO with a full year behind it counts.
+const buy = buyingLater(mainboard, 1, BUY_POINTS.slice(0, 2));
 const [issue, close] = [buy[0]!, buy[1]!];
 claim(issue.median > 10 && close.median < 3 && close.beatPct < 45, 'Most of the gain goes to those who got an allotment');
 
@@ -58,7 +59,7 @@ const lists = [
         <p>
           Someone allotted shares at the issue price {made(issue.median)} in a typical first year. Someone who bought at the
           close on day one {made(close.median)} over theirs, and {share(100 - close.beatPct)} of the time would have
-          done better in the Nifty 500.
+          done better in the Nifty 500. That covers the {num(issue.n)} mainboard IPOs listed for at least a year.
         </p>
         <p><a href="/when-to-buy/">See how waiting one, three, six or twelve months changes it</a></p>
       </div>

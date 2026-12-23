@@ -56,6 +56,10 @@ SME_IN_PRICE_FILES_FROM = dt.date(2012, 11, 2)
 # Vaswani Industries (2011): the tribunal (SAT) let it list after a 1-for-4 bonus to allottees
 # only (BSE notices 20110919-31 and 20110923-13).
 PRE_LISTING_BONUS = {"INE590L": 1.25}
+# Flagged for a big first-day fall, then confirmed from outside. NSE-only SME IPOs have no BSE
+# notice that could clear the flag.
+# Arunaya Organics: Business Standard, 7 May 2025: issue price 58, listed at 30.10, 48% below.
+CONFIRMED_IPOS = {"INE0TTG"}
 FUND_NAME = r"(?:AMC|AML)\s*-|\bETF\b|\bBEES\b|MUTUAL FUND"  # e.g. "TATAAML-TATAGOLD"
 
 
@@ -156,7 +160,7 @@ def classify(new: pd.DataFrame) -> pd.DataFrame:
     # March 2024, so the upper limit only flags mainboard listings.
     odd_gain = ((new["listing_gain_pct"] < REVIEW_IF_GAIN_BELOW)
                 | ((new["board"] == "Mainboard") & (new["listing_gain_pct"] > REVIEW_IF_GAIN_ABOVE)))
-    new["needs_review"] = new["likely_ipo"] & odd_gain
+    new["needs_review"] = new["likely_ipo"] & odd_gain & ~new["isin"].str[:7].isin(CONFIRMED_IPOS)
     return new
 
 

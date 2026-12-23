@@ -141,3 +141,10 @@ def test_a_bse_listings_board_comes_from_the_group_it_traded_in():
     new_bse = pd.DataFrame({"symbol": ["544740", "544937"], "series": ["MT", "A"]})
     # Unread group but traded as SME (Tipco Engineering); mainboard (NSE); notice only; neither source.
     assert list(notice_coverage.bse_boards(listed, new_bse)) == ["SME", "Mainboard", "SME", "Unknown"]
+
+
+def test_a_big_first_day_fall_is_flagged_unless_confirmed():
+    rows = [_new("ARUNAYA", "INE0TTG01017", "2025-05-07", 58.0, 31.6, board="SME"),  # confirmed by hand
+            _new("OTHER", "INE0ZZZ01010", "2025-05-07", 58.0, 31.6, board="SME")]
+    new = listings.classify(pd.DataFrame(rows).assign(name="", issue_price_is_whole_rupee=True))
+    assert new["likely_ipo"].all() and new["needs_review"].tolist() == [False, True]
