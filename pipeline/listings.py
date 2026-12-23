@@ -230,7 +230,7 @@ def confirm_on_bse(listings: pd.DataFrame, bse: pd.DataFrame, isin_map: pd.Serie
     file shows a previous close of 0 on a share's first day. A company that
     was already trading on BSE is a direct listing on NSE, not an IPO.
     BSE's older files have no ISIN; scrip codes are mapped to ISINs from its
-    newer files where possible (isin_map: from BSE's latest file), and compared
+    newer files where possible (bse_bhavcopy.isin_map), and compared
     on the issuer part of the ISIN (first 7 characters), which survives splits.
     Otherwise the match is by date, then BSE short name = NSE symbol or price. A price match
     alone is weak: it is not used for SME shares (NSE Emerge IPOs list on NSE only, and all six
@@ -378,7 +378,7 @@ def run(year: int) -> pd.DataFrame:
     new = find_new_listings(prices, year)
     bse = bse_bhavcopy.load_range(start, dt.date(year, 12, 31))
     warn_about_gaps(prices, bse)
-    new["bse_status"] = confirm_on_bse(new, bse, bse_bhavcopy.latest_isin_map())
+    new["bse_status"] = confirm_on_bse(new, bse, bse_bhavcopy.isin_map())
     new.loc[new["bse_status"] == "already traded on BSE", "likely_ipo"] = False
     new.loc[new["bse_status"] == "already traded on BSE", "not_ipo_reasons"] = "already traded on BSE"
     # Thinly traded SME shares can go a month or more without a trade, so a

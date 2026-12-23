@@ -142,3 +142,14 @@ def test_archive_file_for_another_day_is_not_used(tmp_path):
     with zipfile.ZipFile(path) as zf:
         assert nse_pr._member(zf, "Pd", dt.date(2018, 1, 2)) is None
         assert nse_pr._member(zf, "Bc", dt.date(2013, 1, 10)) == "nupr100113/Bc100113.csv"
+
+
+def test_a_company_that_stopped_trading_on_bse_keeps_its_isin(tmp_path, monkeypatch):
+    from pipeline import bse_bhavcopy
+    monkeypatch.setattr(bse_bhavcopy, "RAW_DIR", tmp_path)
+    header = "TradDt,FinInstrmTp,FinInstrmId,ISIN\n"
+    for day, rows in {"20250101": "x,STK,500001,INE000A01011\nx,STK,500002,INE000B01019\n",
+                      "20261221": "x,STK,500001,INE000A01029\n"}.items():  # one split, one delisted
+        (tmp_path / day[:4]).mkdir()
+        (tmp_path / day[:4] / f"{day}.csv").write_text(header + rows)
+    assert bse_bhavcopy.isin_map().to_dict() == {"500001": "INE000A01029", "500002": "INE000B01019"}

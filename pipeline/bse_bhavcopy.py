@@ -102,15 +102,17 @@ def load_day(day: dt.date) -> pd.DataFrame | None:
     return df[COLUMNS]
 
 
-def latest_isin_map() -> pd.Series:
-    """Scrip code -> ISIN from the newest BSE file with ISINs (UDiFF, from July 2024).
-    BSE's older files have no ISIN; this fills it in for companies still trading."""
-    files = sorted(p for p in RAW_DIR.glob("*/*.csv"))
-    if not files:
+def isin_map() -> pd.Series:
+    """Scrip code -> ISIN from every BSE file that has ISINs (UDiFF, from July 2024), the newest first.
+    BSE's older files have no ISIN; this fills it in for companies that still traded then. All files
+    count, not only the newest, so a company that stops trading does not lose its ISIN."""
+    codes = [pd.read_csv(path, dtype=str, usecols=["FinInstrmTp", "FinInstrmId", "ISIN"])
+             for path in sorted(RAW_DIR.glob("*/*.csv"), reverse=True)]
+    if not codes:
         return pd.Series(dtype="string")
-    day = dt.datetime.strptime(files[-1].stem, "%Y%m%d").date()
-    latest = load_day(day)
-    return latest.dropna(subset=["isin"]).drop_duplicates("symbol").set_index("symbol")["isin"]
+    codes = pd.concat(codes).dropna(subset=["ISIN"])
+    codes = codes[codes["FinInstrmTp"].str.strip() == "STK"].drop_duplicates("FinInstrmId")
+    return codes.set_index(codes["FinInstrmId"].str.strip())["ISIN"].str.strip().astype("string")
 
 
 def load_range(start: dt.date, end: dt.date) -> pd.DataFrame:
