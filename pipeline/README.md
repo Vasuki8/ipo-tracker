@@ -78,3 +78,18 @@ python -m pipeline.export_site
 ```
 
 `long_returns` prints every large price jump that no split, bonus or entry in its `EVENTS` list explains. Look each one up in NSE's announcements before publishing. `names` reads full company names from those announcements, because NSE's price files only have short ones.
+
+## Backup
+
+Downloaded data is not in git. `records` holds what takes days to collect (BSE's notices) plus corporate actions, results and the site's data; `prices` holds the exchanges' daily price files.
+
+```bash
+python -m pipeline.backup make records ~/ipo-tracker-records.tar
+```
+
+```bash
+# Put a backup back into a fresh clone. Never replaces a file that is already there.
+python -m pipeline.backup restore ~/ipo-tracker-records.tar
+```
+
+Left out, so a restore can't bring them back: the web page around each notice (its text and links are kept), the notice PDFs and anchor letters (their text is kept, except letters that are scans), and NSE's announcement files, which `names` reads.

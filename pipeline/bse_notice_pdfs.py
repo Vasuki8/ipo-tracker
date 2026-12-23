@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import io
+import os
 import re
 import subprocess
 import urllib.parse
@@ -149,7 +150,9 @@ def _tesseract(image: Image.Image) -> str:
     page.paste(big, (20, 20))
     png = io.BytesIO()
     page.save(png, "PNG", dpi=(300, 300))
-    out = subprocess.run(["tesseract", "-", "-", "--psm", "6"], input=png.getvalue(), capture_output=True, check=True)
+    # One thread each: tesseract's own threads wait on each other and crawl when the machine is busy.
+    out = subprocess.run(["tesseract", "-", "-", "--psm", "6"], input=png.getvalue(), capture_output=True, check=True,
+                         env={**os.environ, "OMP_THREAD_LIMIT": "1"})
     return re.sub(r"\s+", " ", out.stdout.decode()).strip()
 
 
