@@ -9,6 +9,9 @@ export const rupees = (x: number): string => `₹${inr.format(x)}`;
 export const date = (iso: string): string => day.format(new Date(`${iso}T00:00:00Z`));
 export const longDate = (iso: string): string => longDay.format(new Date(`${iso}T00:00:00Z`));
 
+/** 21 Dec */
+export const dayMonth = (iso: string): string => date(iso).replace(/ \d{4}$/, '');
+
 /** +16%, −3.4%, +1,204%. One decimal below 10. */
 export function pct(x: number | undefined): string {
   if (x === undefined || Number.isNaN(x)) return '–';
@@ -34,5 +37,8 @@ export const ordinal = (n: number): string => {
   const tail = n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
   return `${num(n)}${tail}`;
 };
+/** BSE's notices are PDFs at a new address since 14 March 2026; the old address has nothing after that. */
 export const noticeUrl = (id: string): string =>
-  `https://www.bseindia.com/markets/MarketInfo/DispNewNoticesCirculars.aspx?page=${id}`;
+  id >= '20260314'
+    ? `https://www.bseindia.com/downloads/UploadDocs/Notices/${id}/${id}.pdf`
+    : `https://www.bseindia.com/markets/MarketInfo/DispNewNoticesCirculars.aspx?page=${id}`;

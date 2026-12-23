@@ -1,11 +1,11 @@
 ---
-import type { Ipo } from '../lib/types';
+import type { Horizon, Ipo } from '../lib/types';
 import { date, pct, rupees } from '../lib/format';
 import Return from './Return.astro';
 
-interface Props { id: string; caption: string; ipos: Ipo[]; periods?: ('1y' | '3y' | '5y' | '10y')[] }
+interface Props { id: string; caption: string; ipos: Ipo[]; periods?: Exclude<Horizon, 'Now'>[] }
 const { id, caption, ipos, periods = ['1y', '3y', '5y'] } = Astro.props;
-const label = { '1y': '1 year', '3y': '3 years', '5y': '5 years', '10y': '10 years' };
+const label = { '30d': '1 month', '90d': '3 months', '180d': '6 months', '1y': '1 year', '3y': '3 years', '5y': '5 years', '10y': '10 years' };
 const used = periods.filter((p) => ipos.some((d) => d[`r${p}`] !== undefined));
 const returns = ipos.some((d) => d.rNow !== undefined);
 ---

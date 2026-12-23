@@ -5,7 +5,7 @@ import { horizon, HORIZONS } from '../lib/stats';
 import { FEW_TICKS, position, TICKS } from '../lib/swarm';
 import { beatLabel, type Dot, NARROW, PERIODS, place, WIDE } from '../scripts/home-chart';
 
-const START = 1; // one year: the longest period every IPO here has
+const START = 1; // one year: the longest period that all but the newest IPOs have
 const dots: Dot[] = mainboard.map((d) => [d.slug, d.name, d.year,
   ...PERIODS.flatMap((p) => [d[`r${p}`] ?? null, d[`n${p}`] ?? null])]);
 const sums = HORIZONS.map((h) => ({ ...h, ...horizon(mainboard, h.key) }));

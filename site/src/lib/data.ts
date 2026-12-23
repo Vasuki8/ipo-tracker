@@ -9,6 +9,9 @@ export const ipos = read<Ipo[]>('ipos');
 export const paths = read<Record<string, Path>>('paths');
 export const meta = read<Meta>('meta');
 
+/** The last listing year, if prices stop before it ended: more companies will still list in it. */
+export const openYear = meta.dataEnd < `${meta.lastYear}-12-31` ? meta.lastYear : undefined;
+
 export const years = [...new Set(ipos.map((d) => d.year))].sort((a, b) => a - b);
 /** The IPOs behind every headline number: main board, listed on NSE, returns known. */
 export const mainboard = ipos.filter((d) => d.board === 'Mainboard' && d.rNow !== undefined);

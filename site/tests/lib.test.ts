@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { became, date, made, ordinal, pct, rupees } from '../src/lib/format';
+import { became, date, dayMonth, made, noticeUrl, ordinal, pct, rupees } from '../src/lib/format';
 import { buyingLater, claim, median, summarise } from '../src/lib/stats';
 import { offsets, position } from '../src/lib/swarm';
 import type { Ipo } from '../src/lib/types';
@@ -34,6 +34,11 @@ describe('stats', () => {
 });
 
 describe('format', () => {
+  it('links each BSE notice to the address its date needs', () => {
+    expect(noticeUrl('20260313-5')).toContain('DispNewNoticesCirculars.aspx?page=20260313-5');
+    expect(noticeUrl('20260423-27')).toBe('https://www.bseindia.com/downloads/UploadDocs/Notices/20260423-27/20260423-27.pdf');
+  });
+  it('drops the year from a date', () => expect(dayMonth('2026-12-21')).toBe('21 Dec'));
   it('writes returns with a sign and a true minus', () => {
     expect([pct(16.4), pct(-3.42), pct(1204), pct(0.01), pct(-9.96), pct(undefined)])
       .toEqual(['+16%', '\u22123.4%', '+1,204%', '0%', '\u221210%', '–']);

@@ -55,6 +55,7 @@ EVENTS = [
     ("INE0BZQ", "2026-08-24", "adjust", "Rights issue"),
     ("INE0PQK", "2026-03-18", "adjust", "Rights issue"),
     ("INE0YRN", "2026-02-27", "adjust", "Rights issue"),
+    ("INE0U4H", "2026-08-31", "adjust", "Rights issue"),
     ("INE483S", "2026-10-19", "factor", "Consolidation, ten shares into one", 0.1),
     ("INE188Y", "2025-07-11", "factor", "Consolidation, ten shares into one", 0.1),
     ("INE866K", "2025-06-19", "ends", "Relisted after insolvency and a capital reduction"),

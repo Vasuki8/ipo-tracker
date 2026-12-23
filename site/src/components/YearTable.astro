@@ -1,6 +1,6 @@
 ---
-import { ipos, mainboard, years } from '../lib/data';
-import { num, pct, share } from '../lib/format';
+import { ipos, mainboard, meta, openYear, years } from '../lib/data';
+import { dayMonth, num, pct, share } from '../lib/format';
 import { horizon, median } from '../lib/stats';
 
 const rows = years.map((year) => {
@@ -27,7 +27,7 @@ const few = (n: number, beat: number) => (n < 10 ? `${beat} of ${n}` : share((be
     <tbody>
       {rows.map((r) => (
         <tr>
-          <th scope="row"><a href={`/year/${r.year}/`}>{r.year}</a></th>
+          <th scope="row"><a href={`/year/${r.year}/`}>{r.year}</a>{r.year === openYear && <small>to {dayMonth(meta.dataEnd)}</small>}</th>
           <td>{num(r.main)}</td><td>{num(r.sme)}</td><td>{pct(r.first)}</td>
           {r.spans.map((s) => s.n ? <><td class="pair-start">{pct(s.median)}</td><td>{few(s.n, s.beat)}</td></> : <><td class="quiet pair-start">–</td><td class="quiet">–</td></>)}
         </tr>

@@ -2,8 +2,8 @@
 import Base from '../../layouts/Base.astro';
 import ClassStrip from '../../components/ClassStrip.astro';
 import IpoTable from '../../components/IpoTable.astro';
-import { ipos, years } from '../../lib/data';
-import { made, num, pct, plural, share } from '../../lib/format';
+import { ipos, meta, openYear, years } from '../../lib/data';
+import { longDate, made, num, pct, plural, share } from '../../lib/format';
 import { horizon, median } from '../../lib/stats';
 
 export const getStaticPaths = () => years.map((year) => ({ params: { year: String(year) }, props: { year } }));
@@ -16,24 +16,37 @@ const mainBse = main.filter((d) => d.rNow === undefined);
 const smeNse = all.filter((d) => d.board === 'SME' && d.rNow !== undefined);
 const smeBse = all.filter((d) => d.board === 'SME' && d.rNow === undefined);
 const one = horizon(mainNse, '1y');
-const spans = (['1y', '3y', '5y', '10y'] as const).map((h) => ({ h, ...horizon(mainNse, h) })).filter((s) => s.n);
-const words = { '1y': 'After 1 year', '3y': 'After 3 years', '5y': 'After 5 years', '10y': 'After 10 years' };
+// The newest IPOs have no one-year return, so their page shows the months they do have.
+const recent = one.n === 0;
+const open = year === openYear;
+const periods = recent ? ['30d', '90d', '180d'] as const : ['1y', '3y', '5y', '10y'] as const;
+const tablePeriods = recent ? [...periods] : undefined;
+const spans = [...periods].map((h) => ({ h, ...horizon(mainNse, h) })).filter((s) => s.n);
+const words = { '30d': 'After 1 month', '90d': 'After 3 months', '180d': 'After 6 months', '1y': 'After 1 year', '3y': 'After 3 years', '5y': 'After 5 years', '10y': 'After 10 years' };
 const few = (n: number, of: number) => (of < 10 ? `${n} of ${of}` : share((n / of) * 100));
+const firstDay = median(mainNse.map((d) => d.gain!));
+const dayOne = `The typical mainboard IPO ${made(firstDay)} on its first day.`;
+const described = recent
+  ? dayOne
+  : `The typical mainboard IPO had returned ${pct(one.median)} after a year; ${few(one.beat, one.n)} beat the Nifty 500.`;
 const [before, after] = [years.includes(year - 1), years.includes(year + 1)];
 ---
-<Base title={`IPOs of ${year}: list, issue prices and returns`}
-  description={`All ${num(all.length)} Indian IPOs that listed in ${year}. The typical mainboard IPO had returned ${pct(one.median)} after a year; ${few(one.beat, one.n)} beat the Nifty 500.`}
+<Base title={`IPOs of ${year}${open ? ' so far' : ''}: list, issue prices and returns`}
+  description={`All ${num(all.length)} Indian IPOs that listed in ${year}${open ? ` up to ${longDate(meta.dataEnd)}` : ''}. ${described}`}
   trail={[{ name: 'Home', href: '/' }, { name: 'By year', href: '/year/' }, { name: String(year), href: `/year/${year}/` }]}>
   <section class="wrap page stack">
-    <h1>IPOs of {year}</h1>
+    <h1>IPOs of {year}{open && ' so far'}</h1>
     <p class="lede">
-      {plural(main.length, 'mainboard IPO')}{all.length > main.length && ` and ${plural(all.length - main.length, 'SME IPO')}`} listed.
-      After a year the typical mainboard IPO had {made(one.median)} on its issue price, while the Nifty 500 {made(one.medianIndex)} over the same days.
+      {plural(main.length, 'mainboard IPO')}{all.length > main.length && ` and ${plural(all.length - main.length, 'SME IPO')}`} listed{open && ` up to ${longDate(meta.dataEnd)}`}.{' '}
+      {recent
+        ? `None has been listed for a year yet, so these returns cover months. ${dayOne}`
+        : `After a year the typical mainboard IPO had ${made(one.median)} on its issue price, while the Nifty 500 ${made(one.medianIndex)} over the same days.`}
+      {!recent && one.n < mainNse.length && ` That covers the ${num(one.n)} of ${num(mainNse.length)} that have been listed for a year.`}
     </p>
 
     <div class="table-wrap" role="region" aria-labelledby="sum-caption" tabindex="0">
       <table class="sum">
-        <caption id="sum-caption">Mainboard IPOs on the NSE. First-day median: {pct(median(mainNse.map((d) => d.gain!)))}</caption>
+        <caption id="sum-caption">Mainboard IPOs on the NSE. First-day median: {pct(firstDay)}</caption>
         <thead><tr><th scope="col">Held for</th><th scope="col">Median return</th><th scope="col">Nifty 500</th><th scope="col">Beat the Nifty 500</th><th scope="col">Below issue price</th><th scope="col">IPOs</th></tr></thead>
         <tbody>
           {spans.map((s) => (
@@ -45,14 +58,16 @@ const [before, after] = [years.includes(year - 1), years.includes(year + 1)];
   </section>
 
   <section class="wrap page stack">
-    <h2>Every mainboard IPO after one year</h2>
+    <h2>{recent ? 'Every mainboard IPO since it listed' : 'Every mainboard IPO after one year'}</h2>
     <div class="key"><span><span class="mark"></span>Beat the Nifty 500</span><span><span class="mark behind"></span>Fell behind it</span></div>
-    <ClassStrip ipos={mainNse} label={`One-year returns of ${mainNse.length} mainboard IPOs of ${year}. The table below has the numbers.`} />
+    <ClassStrip ipos={mainNse} period={recent ? 'Now' : '1y'} label={recent
+      ? `Returns of ${mainNse.length} mainboard IPOs of ${year} from the issue price to ${longDate(meta.dataEnd)}. The table below has the numbers.`
+      : `One-year returns of ${one.n} mainboard IPOs of ${year}. The table below has the numbers.`} />
   </section>
 
   <section class="wrap page stack">
     <h2>Mainboard</h2>
-    <IpoTable id="mainboard" ipos={mainNse} caption={`${plural(mainNse.length, 'IPO')}. Returns are from the issue price.`} />
+    <IpoTable id="mainboard" ipos={mainNse} periods={tablePeriods} caption={`${plural(mainNse.length, 'IPO')}. Returns are from the issue price.`} />
     {mainBse.length > 0 && <IpoTable id="mainboard-bse" ipos={mainBse} caption={`${plural(mainBse.length, 'IPO')} listed only on BSE. We don’t have returns for these yet.`} />}
   </section>
 
@@ -60,7 +75,7 @@ const [before, after] = [years.includes(year - 1), years.includes(year + 1)];
     <section class="wrap page stack deferred">
       <h2>SME, on NSE Emerge</h2>
       <p class="quiet">SME shares trade in large lots and often thinly, so a listed price isn’t always one you could have sold at.</p>
-      <IpoTable id="sme-nse" ipos={smeNse} caption={`${plural(smeNse.length, 'IPO')}. Returns are from the issue price.`} />
+      <IpoTable id="sme-nse" ipos={smeNse} periods={tablePeriods} caption={`${plural(smeNse.length, 'IPO')}. Returns are from the issue price.`} />
     </section>
   )}
   {smeBse.length > 0 && (

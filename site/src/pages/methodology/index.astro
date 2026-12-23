@@ -1,6 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { ipos, mainboard, meta, sme } from '../../lib/data';
+import { ipos, mainboard, meta, openYear, sme } from '../../lib/data';
 import { longDate, num } from '../../lib/format';
 
 const count = (f: (d: (typeof ipos)[number]) => boolean) => num(ipos.filter(f).length);
@@ -48,7 +48,7 @@ const adjusted = all.filter((d) => d.events?.some((e) => e[1] === 'adjust')).len
 
     <h2>What’s missing</h2>
     <ul>
-      <li>IPOs listed in {meta.lastYear + 1} and {meta.lastYear + 2}. They are being added.</li>
+      <li>IPOs listed after {longDate(meta.dataEnd)}.{openYear && ` So ${openYear} is incomplete, and its IPOs have pages but don’t count in any one-year figure yet.`}</li>
       <li>Returns for IPOs listed only on BSE.</li>
       <li>Issue size, subscription figures and lead managers. No free source covers them for every year.</li>
       <li>A second source for the issue prices of SME IPOs listed only on NSE.</li>
@@ -56,7 +56,7 @@ const adjusted = all.filter((d) => d.events?.some((e) => e[1] === 'adjust')).len
     </ul>
 
     <h2>Sources</h2>
-    <p>NSE’s daily price files, corporate actions, index closes and company announcements, and BSE’s daily price files and listing notices. IPO pages link to the notice for that company. Prices run to {longDate(meta.dataEnd)}.</p>
+    <p>NSE’s daily price files, corporate actions, index closes and company announcements, and BSE’s daily price files and listing notices. IPO pages link to the notice for that company. Since March 2026 a few notices are scanned pages. We read those with text recognition and check them against BSE’s price files. Prices run to {longDate(meta.dataEnd)}.</p>
   </article>
 </Base>
 

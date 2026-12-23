@@ -26,7 +26,8 @@ const traded = stopped ? (Date.parse(d.lastTrade!) - Date.parse(d.listed)) / 864
 const afterLast = (h: Horizon) => DAYS[h]! > traded;
 
 // Its place among the IPOs of the same board and year
-const peers = (d.board === 'Mainboard' ? mainboard : sme).filter((p) => p.year === d.year);
+const classmates = (d.board === 'Mainboard' ? mainboard : sme).filter((p) => p.year === d.year);
+const peers = classmates.filter((p) => p.r1y !== undefined);
 const place = peers.filter((p) => p.r1y! > d.r1y!).length + 1;
 
 const board = d.board === 'Mainboard' ? 'mainboard' : 'SME';
@@ -72,7 +73,7 @@ const description = d.rNow === undefined
       )}
       {path && <ValueChart name={d.name} listed={d.listed} path={path} />}
 
-      {rows.length > 0 ? (
+      {d.rNow !== undefined ? (
         <section class="block">
           <h2>Returns from the issue price</h2>
           <div class="table-wrap" role="region" aria-labelledby="returns-caption" tabindex="0">
@@ -94,7 +95,7 @@ const description = d.rNow === undefined
       {d.r1y !== undefined && peers.length > 2 && (
         <section class="block">
           <h2>Against the other {board} IPOs of {d.year}</h2>
-          <p>After one year it was {ordinal(place)} of {peers.length}.</p>
+          <p>After one year it was {ordinal(place)} of {peers.length}{peers.length < classmates.length && ` that have been listed for a year`}.</p>
           <ClassStrip ipos={peers} highlight={d.slug} label={`One-year returns of ${board} IPOs of ${d.year}. ${d.name}: ${pct(d.r1y)}, ${ordinal(place)} of ${peers.length}.`} />
           <p><a href={`/year/${d.year}/`}>All IPOs of {d.year}</a></p>
         </section>
