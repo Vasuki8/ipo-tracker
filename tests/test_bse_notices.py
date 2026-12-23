@@ -526,3 +526,28 @@ def test_get_takes_a_404_as_an_answer_only_when_told_to(monkeypatch):
     session = _FakeSession(404)
     assert bse_notices._get(session, "https://example.invalid/", missing=frozenset({404})).status_code == 404
     assert session.calls == 1
+
+
+def test_anchor_subjects_without_a_dash_or_without_public_issue_of():
+    text = "1,26,48,000.00 Equity Shares have been subscribed today at Rs. 138/- per equity share."
+    for subject, company in [
+        ("Public Issue of MILLWORKS TECHNOLOGIES LIMITED Allocation to Anchor Investors", "MILLWORKS TECHNOLOGIES LIMITED"),
+        ("Public Issue of GOLDLINE PHARMACEUTICAL LIMITEDAllocation to Anchor Investors", "GOLDLINE PHARMACEUTICAL LIMITED"),
+        ("AMIR CHAND JAGDISH KUMAR (EXPORTS) LIMITED- Allocation to Anchor Investors", "AMIR CHAND JAGDISH KUMAR (EXPORTS) LIMITED"),
+    ]:
+        row = bse_notices.parse_anchor({"notice": "20260713-25", "subject": subject, "content": text, "attachments": []})
+        assert (row["company"], row["anchor_shares"], row["anchor_price"]) == (company, 12648000, 138)
+
+
+def test_an_update_to_an_anchor_allocation_is_not_a_second_one():
+    for subject in ("Public Issue of Xtranet Technologies Limited - update on Allocation to Anchor Investors",
+                    "Public Issue of SBI Cards and Payment Services Limited- Update in Allocation to Anchor Investors"):
+        assert bse_notices.parse_anchor({"notice": "20260723-39", "subject": subject, "content": "", "attachments": []}) is None
+
+
+def test_scrip_code_whose_5_was_read_as_a_dollar_sign():
+    text = ("effective from Thursday, March 19, 2026, the equity shares shall be listed. Scrip Code $44731 ISIN No. "
+            "INE313L01016 Market Lot 1 Issue Price for the current Public Issue Rs. 122/- per share")
+    row = bse_notices.parse_listing({"notice": "20260318-26", "subject": "Listing of Equity Shares of RAJPUTANA STAINLESS LIMITED",
+                           "content": text, "from_image": True})
+    assert row["scrip_code"] == "544731"

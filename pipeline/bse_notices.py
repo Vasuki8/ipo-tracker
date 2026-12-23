@@ -198,7 +198,9 @@ _NOT_AN_IPO_SUBJECT = re.compile(
     r"|roll\s?-?over|\bFMP\b|fixed maturity|\bfund\b"
     r"|commercial paper", re.I)  # "Listing of Commercial Paper of Larsen & Toubro Limited" (2020)  # "Listing of Roll Over of TATA MF FMP ..." (2014)
 _POSTPONED_SUBJECT = re.compile(r"^Postponement in Listing of (?:Equity Shares of )?(.+?)\.?$", re.I)
-_ANCHOR_SUBJECT = re.compile(r"\b(Public (?:SME )?Issue|IPO|FPO) of (.+?)\s*[-–]+\s*(?:Revised?\s+)?Allocation to Anchor\b", re.I)
+# In 2026 some leave out the dash ("LIMITED Allocation", "LimitedAllocation") or "Public Issue of".
+_ANCHOR_SUBJECT = re.compile(r"(?:\b(Public (?:SME )?Issue|IPO|FPO) of |^)(.+?)\s*[-–]*\s*(?:Revised?\s+)?"
+                             r"(?<!update on )(?<!update in )Allocation to Anchor\b", re.I)
 # Infrastructure and real estate investment trusts also have anchor books (IRB InvIT Fund,
 # India Grid Trust, 2017); they are not company IPOs.
 # "Embassy Office Parks REIT (the "Embassy REIT")" (2019) puts the word before a parenthesis.
@@ -314,6 +316,8 @@ def parse_listing(notice: dict) -> dict | None:
     if lot is None and re.search(r"\bunit market lot\b", text, re.I):
         lot = "1"
     # In 2010 the scrip code sits in a table row after the "Scrip Code" header.
+    if notice.get("from_image"):  # Tesseract can read 5 as $ ("Scrip Code $44731")
+        text = re.sub(r"(Scrip Code\s*)[$S](\d{5})\b", r"\g<1>5\2", text)
     scrip = (_search(r"Scrip Code\s*:?\s*(\d{6})", text)
              or _search(r"Scrip Code\b.{0,400}?\b(5\d{5})\b", text))
     # "1 ,55,26,400 equity shares" (Channel Nine, 2013), "equity shares of face value of Rs", "of Re. 1"
@@ -364,7 +368,8 @@ def parse_anchor(notice: dict) -> dict | None:
         "company": m.group(2).strip(),
         "notice": notice["notice"],
         # "6,13, 200 equity shares have been subscribed" (Shri Balaji Valve, 2023)
-        "anchor_shares": _num(_search(r"(\d[\d,]*(?:,\s\d{3})*)\s*e\s?quity\s+shares\s+have\s+been\s+subscribed", text)
+        # "1,26,48,000.00 Equity Shares have been subscribed" (Skyways Air, 2026)
+        "anchor_shares": _num(_search(r"(\d[\d,]*(?:,\s\d{3})*(?:\.0+)?)\s*e\s?quity\s+shares\s+have\s+been\s+subscribed", text)
                               or _search(r"subscribed to\s*([\d,]+)\s*e\s?quity\s+shares", text)),
         "anchor_price": _num(_search(r"subscribed[^.]*?at\s*Rs\.?\s*([\d,]+(?:\.\d+)?)", text)),
         "letter_url": next(iter(letters), None),

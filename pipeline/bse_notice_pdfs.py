@@ -5,11 +5,12 @@ Numbering is as before (20260423-27), and a number that doesn't exist answers
 the files bse_notices.load_range reads, so the rest of the pipeline sees no
 difference.
 
-The first page is text: number, date, subject. The body can be text, but
-listing notices are images of a page at 72 dpi, so those are read with
-Tesseract. Its misreads are caught later: the issue price must equal face value
-plus premium, and the ISIN, scrip code and listing date must match BSE's price
-files (notice_coverage.py).
+The first page is text: number, date, subject. The body is usually text too,
+but its tables come out column by column (see rejoin_columns). A few listing
+notices (6 of the first 120) are images of a page at 72 dpi, so those are read
+with Tesseract. Its misreads are caught later: the issue price must equal face
+value plus premium, and the ISIN, scrip code and listing date must match BSE's
+price files (bse_notices.confirm_isin).
 
 `read` needs the pdftotext and tesseract programs.
 
@@ -156,6 +157,26 @@ def read_image(image: Image.Image) -> str:
     return "\n".join(" ".join(_tesseract(image.crop(box)) for box in row) for row in layout(image))
 
 
+_LABELS = ("Scrip Code", "ISIN No.", "Market Lot", "Issue Price for the current Public issue",
+           "Date of Allotment in the public issue:")
+_VALUES = re.compile(r"\b(\d{6})\s+(INE[A-Z0-9]{9})\s+([\d,]+)\s+(Rs\.?\s*[\d,.]+/?-?\s*per share\s*\([^()]{1,100}\))"
+                     r"\s*([A-Z][a-z]+ \d{1,2}, \d{4})")
+
+
+def rejoin_columns(text: str) -> str:
+    """Listing details as "label value". They are a two-column table, and most PDFs give the left
+    column's text before the right's: "Scrip Code ISIN No. Market Lot ... 544829 INE640G01020 1".
+    Some scatter the labels, so only the values, always in the same order, are relied on."""
+    values = _VALUES.search(text)
+    if not values:
+        return text
+    before = text[:values.start()]
+    for label in _LABELS:
+        before = re.sub(re.escape(label).replace(r"\.", r"\.?").replace(":", ":?"), " ", before, flags=re.I)
+    rejoined = " ".join(f"{label} {value}" for label, value in zip(_LABELS, values.groups()))
+    return f"{before}{rejoined}{text[values.end():]}"
+
+
 def read_pdf(content: bytes) -> dict | None:
     """A notice in the form bse_notices.parse_notice gives, or None if the PDF has no notice header."""
     text = subprocess.run(["pdftotext", "-", "-"], input=content, capture_output=True, check=True).stdout.decode()
@@ -169,6 +190,10 @@ def read_pdf(content: bytes) -> dict | None:
         if images:
             notice["content"] = re.sub(r"\s+", " ", " ".join([notice["content"], *map(read_image, images)])).strip()
             notice["from_image"] = True
+        else:
+            # Some PDFs lose the letters that were typeset joined: "e ective from", "e\ufb00ec ve from".
+            text = re.sub(r"\be(?:ff|\ufb00|\s)ec(?:ti|\s)ve\b", "effective", notice["content"])
+            notice["content"] = rejoin_columns(text)
     return notice
 
 

@@ -115,3 +115,45 @@ def test_confirm_isin_takes_the_price_files_word(tmp_path, monkeypatch, capsys):
     assert "read INE1KOV01012" in capsys.readouterr().out
     assert bse_notices.confirm_isin({**row, "scrip_code": "544757"})["isin"] == "INE1KOV01012"
     assert "did not trade" in capsys.readouterr().out
+
+
+# SBI Funds' listing notice, 20260720-31: pdftotext gives the left column, then the right.
+BY_COLUMN = (
+    "effective from Tuesday, July 21, 2026, the equity shares of SBI FUNDS MANAGEMENT LIMITED shall be listed and "
+    "admitted to dealings on the Exchange in the list of 'A' Group of Securities. Name of the Company Registered "
+    "Office: No. of Securities Distinctive Number range Scrip ID on BOLT System Abbreviated Name on BOLT System "
+    "Scrip Code ISIN No. Market Lot Issue Price for the current Public issue Date of Allotment in the public issue: "
+    "Pari Pasu Financial Year Lock in detail Shareholding Pattern SBI FUNDS MANAGEMENT LIMITED 9th Floor, Crescenzo, "
+    "Bandra (East), Mumbai 400 051, Maharashtra, India 2,036,827,612 Equity Shares Of Rs.1/- each fully paid up "
+    "1 To 2036827612 SBIFUNDS SBIFUNDS 544829 INE640G01020 1 Rs. 574/- per share (Face Value of Rs. 1/- and premium "
+    "of Rs. 573/-) July 18, 2026 Yes Mar-31 As per Annexure I As per Annexure II")
+
+
+def test_details_given_column_by_column_are_put_back_beside_their_labels():
+    row = bse_notices.parse_listing({"notice": "20260720-31", "content": bse_notice_pdfs.rejoin_columns(BY_COLUMN),
+                                     "subject": "Listing of Equity Shares of SBI FUNDS MANAGEMENT LIMITED"})
+    assert row["issue_price"] == 574
+    assert row["isin"] == "INE640G01020"
+    assert row["scrip_code"] == "544829"
+    assert row["market_lot"] == 1
+    assert row["shares"] == 2036827612
+    assert row["listing_date"] == dt.date(2026, 7, 21)
+    assert row["allotment_date"] == dt.date(2026, 7, 18)
+
+
+def test_details_already_beside_their_labels_are_left_alone():
+    text = ("Scrip Code 544839 ISIN No. INE0QJW01029 Market Lot 1 Issue Price for the current Public issue Rs. 425/- "
+            "per share (Face Value of Rs. 1/- and premium of Rs. 424/-) Date of Allotment in the public issue: July 28, 2026")
+    assert bse_notice_pdfs.rejoin_columns(text) == text
+
+
+def test_details_are_found_when_the_labels_are_elsewhere_on_the_page():
+    # Apana Logistics, 20260911-46. "Bandra 560058"-style postcodes must not be taken for the scrip code.
+    text = ("Scrip Code Registered Office: Apana Logistics Limited, Kolkata 560058 Date of Allotment in the public "
+            "issue: Pari Pasu 17510000 Equity Shares of Rs.10/- each fully paid up 1 To 17510000 APANA APANA 544910 "
+            "INE1ET101019 2000 Rs. 60/- per share (Face Value of Rs. 10/- and premium of Rs. 50/-) September 10, 2026 "
+            "Yes Mar-31 Lock in detail")
+    row = bse_notices.parse_listing({"notice": "20260911-46", "content": bse_notice_pdfs.rejoin_columns(text),
+                                     "subject": "Listing of Equity Shares of Apana Logistics Limited"})
+    assert (row["scrip_code"], row["isin"], row["issue_price"]) == ("544910", "INE1ET101019", 60)
+    assert (row["market_lot"], row["allotment_date"]) == (2000, dt.date(2026, 9, 10))
