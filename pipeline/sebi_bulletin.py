@@ -4,6 +4,7 @@ Each Bulletin has a table, "Company-Wise Capital Raised through Public and Right
 one row per issue. SEBI prints in every edition that it "has no objection to the material published herein
 being reproduced, provided an acknowledgement of the same is made".
 
+    python -m pipeline.sebi_bulletin check    # has SEBI published an edition the site lacks?
     python -m pipeline.sebi_bulletin fetch    # the editions on SEBI's list page, as Excel files
     python -m pipeline.sebi_bulletin build    # site/sebi/ipos.json and meta.json
 
@@ -93,11 +94,35 @@ def editions(page: str) -> list[dict]:
     return out
 
 
-def fetch() -> None:
-    RAW.mkdir(parents=True, exist_ok=True)
-    found = editions(_get(LIST_URL).decode("utf-8", "replace"))
+def _listed() -> list[dict]:
+    try:
+        found = editions(_get(LIST_URL).decode("utf-8", "replace"))
+    except Refused as error:
+        sys.exit(f"SEBI refused: {error}. Stopping.")
     if len(found) < 20:
         sys.exit(f"Only {len(found)} editions on SEBI's list page: its layout has probably changed. Stopping.")
+    return found
+
+
+def news(found: list[dict], known: list[dict], today: dt.date) -> str:
+    """What SEBI has published that the site doesn't have yet, and whether last month's edition is late."""
+    new = [e for e in found if e["slug"] not in {k["slug"] for k in known}]
+    out = [f"New: {e['slug']}, published {e['published']}, {e['url']}" for e in sorted(new, key=lambda e: e["published"])]
+    year, month = max(edition_month(e["slug"]) for e in found + known)
+    if f"{year}-{month:02}" < (due := month_before(today.year, today.month)):
+        out.append(f"Late: SEBI hasn't published the edition for {due}. The newest is {year}-{month:02}.")
+    return "\n".join(out) or f"Nothing new: the site has every edition up to {year}-{month:02}."
+
+
+def check() -> None:
+    """Asks SEBI for its list page only, and changes nothing."""
+    india = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).date()
+    print(news(_listed(), json.loads(EDITIONS.read_text()), india))
+
+
+def fetch() -> None:
+    RAW.mkdir(parents=True, exist_ok=True)
+    found = _listed()
     known = {e["slug"]: e for e in json.loads(EDITIONS.read_text()) + found}
     wanted = sorted(known.values(), key=lambda e: e["published"])
     EDITIONS.write_text(json.dumps(wanted, indent=1) + "\n")
@@ -363,9 +388,8 @@ def build() -> None:
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("step", choices=["fetch", "build"])
-    step = parser.parse_args(argv).step
-    fetch() if step == "fetch" else build()
+    parser.add_argument("step", choices=["check", "fetch", "build"])
+    {"check": check, "fetch": fetch, "build": build}[parser.parse_args(argv).step]()
 
 
 if __name__ == "__main__":

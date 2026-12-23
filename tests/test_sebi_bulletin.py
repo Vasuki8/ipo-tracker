@@ -127,3 +127,12 @@ def test_editions_on_the_list_page():
 def test_months_a_build_would_drop():
     assert b.lost(["2024-10", "2024-11"], ["2024-11", "2024-12"]) == ["2024-10"]
     assert b.lost(["2024-10"], ["2024-10", "2024-11"]) == []
+
+
+def test_news_of_a_new_or_late_edition():
+    def edition(name, day):
+        return {"slug": f"sebi-bulletin-{name}_1", "published": day, "url": "https://x/" + name}
+    old, new = edition("december-2026", "2026-12-23"), edition("january-2027", "2027-01-25")
+    assert b.news([old], [old], dt.date(2027, 1, 4)) == "Nothing new: the site has every edition up to 2026-12."
+    assert b.news([old, new], [old], dt.date(2027, 2, 4)) == "New: sebi-bulletin-january-2027_1, published 2027-01-25, https://x/january-2027"
+    assert b.news([old], [old], dt.date(2027, 2, 4)) == "Late: SEBI hasn't published the edition for 2027-01. The newest is 2026-12."

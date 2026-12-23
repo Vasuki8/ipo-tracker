@@ -15,7 +15,8 @@ See `docs/data-test-findings.md` for what was tested and what was found.
 | `sebi_offers.py` | The newest prospectuses on SEBI's site (PDF) | Open and upcoming mainboard IPOs: dates, size, lead managers, registrar. No price band or lot size, which these documents leave blank. |
 
 ```bash
-# Once a month
+# Once a month. `check` says whether SEBI has published an edition the site doesn't have
+python -m pipeline.sebi_bulletin check
 python -m pipeline.sebi_bulletin fetch
 python -m pipeline.sebi_bulletin build
 ```
