@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from pipeline import sebi_offers as o
@@ -67,3 +69,35 @@ def test_the_list_page():
     out = o.filings(row.format("oswal-cables-limited-rhp_1") + row.format("addendum-to-rhp-of-x_2") + row.format("x-limited-prospectus_3"))
     assert [(f["id"], f["filed"], f["name"], f["summary"]) for f in out] == [
         ("oswal-cables-limited-rhp_1", "2026-12-21", "Oswal Cables Limited", "https://www.sebi.gov.in/sebi_data/commondocs/dec-2026/O%20C_p.pdf")]
+
+
+def test_only_new_prospectuses_are_downloaded(tmp_path, monkeypatch):
+    """A machine that has filings.json but none of the documents keeps the older IPOs and asks SEBI only for new ones."""
+    row = ("<tr role='row'><td>Dec {1}, 2026</td><td><a href=\"https://www.sebi.gov.in/filings/public-issues/dec-2026/{0}-limited-rhp_1.html\">"
+           "{0} Limited - RHP</a><a href='https://www.sebi.gov.in/sebi_data/commondocs/dec-2026/{0}.pdf'></a></td></tr>")
+    names = ["Alpha", "Beta", "Gamma", "Delta", "Kappa", "Sigma", "Omega", "Theta", "Zeta", "Iota"]
+    asked, raw = [], tmp_path / "raw"
+
+    def get(url):
+        asked.append(url)
+        return "".join(row.format(n, 21) for n in names).encode() if url == o.LIST_URL else b"%PDF" + url.encode()
+
+    def read(path):
+        if b"Iota" in path.read_bytes():
+            raise ValueError("2 e-mail addresses")
+        return {"opens": "2026-12-22", "closes": "2026-12-24"}
+
+    monkeypatch.setattr(o, "RAW", raw), monkeypatch.setattr(o, "SITE", tmp_path), monkeypatch.setattr(o, "PAUSE", 0)
+    monkeypatch.setattr(o, "_get", get), monkeypatch.setattr(o, "read", read)
+    (tmp_path / "ipos.json").write_text("[]")
+    offers = lambda: [d["name"] for d in json.loads((tmp_path / "offers.json").read_text())["offers"]]
+    o.fetch(), o.build()
+    assert len(asked) == 11 and len(offers()) == 9
+
+    for pdf in raw.glob("*.pdf"):
+        pdf.unlink()
+    asked.clear()
+    names[0] = "Epsilon"  # a new prospectus pushes the oldest off SEBI's list
+    o.fetch(), o.build()
+    assert [u.rsplit("/", 1)[1] for u in asked[1:]] == ["Epsilon.pdf", "Iota.pdf"]  # one we couldn't read is tried again
+    assert offers() == sorted(["Alpha", *names[:9]])

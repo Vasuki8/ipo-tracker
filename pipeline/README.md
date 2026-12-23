@@ -26,6 +26,8 @@ python -m pipeline.sebi_offers fetch
 python -m pipeline.sebi_offers build
 ```
 
+`update_preview.sh` does the daily part in one go from a clean checkout, then builds the site and packages the private preview in `site/preview/`. It needs `data/filings.json` from the current preview, which records what every prospectus so far said. SEBI's list only goes back about a month, so without that file older open IPOs would be lost, and with it only new prospectuses are downloaded.
+
 `build` writes to `site/sebi/`. It checks that the parts of each row agree, blanks the ones that don't, and prints every row that needs a look. It stops if a month is missing or if a month the site already has would be lost. Corrections and misspelt names go in `sebi_known_issues.json`.
 
 Only the first page of each SEBI list is used, because the site refuses automated requests for the others. `sebi_editions.json` keeps the address of every Bulletin seen so far, so an edition can still be downloaded after it leaves the first page. To add an older year, put its Excel files in `data/raw/sebi_bulletin/` and add each one to `sebi_editions.json`.

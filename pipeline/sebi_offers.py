@@ -6,6 +6,8 @@
 SEBI lists the newest 25 filings on one page, about a month's worth, mainboard only. We read that page and
 no others: the site refuses automated requests for the rest. The price band isn't in these documents. It is
 announced later, in newspaper advertisements.
+
+filings.json remembers what each prospectus said, so a machine that has only that file downloads just the new ones.
 """
 from __future__ import annotations
 
@@ -20,6 +22,7 @@ import urllib.parse
 from pathlib import Path
 
 from pypdf import PdfReader
+from pypdf.errors import PyPdfError
 
 from pipeline.export_site import clean_name, slugify
 from pipeline.sebi_bulletin import _MONTHS, PAUSE, ROOT, SITE, Refused, _get, _key
@@ -139,10 +142,10 @@ def fetch() -> None:
             sys.exit(f"Only {len(found)} prospectuses on SEBI's list: its layout has probably changed. Stopping.")
         known_path = RAW / "filings.json"
         known = {f["id"]: f for f in json.loads(known_path.read_text())["filings"]} if known_path.exists() else {}
-        known.update({f["id"]: f for f in found})
+        known.update({f["id"]: {**known.get(f["id"], {}), **f} for f in found})
         for filing in found:
             path = RAW / f"{filing['id']}.pdf"
-            if path.exists():
+            if path.exists() or "found" in known[filing["id"]]:
                 continue
             time.sleep(PAUSE)
             url = filing["summary"]
@@ -171,14 +174,19 @@ def build() -> None:
     out, dropped = {}, []
     for filing in saved["filings"]:
         path = RAW / f"{filing['id']}.pdf"
-        if not path.exists():
-            continue
-        try:
-            found = read(path)
-            if "opens" not in found:
-                raise ValueError("no opening and closing dates")
-        except ValueError as error:
-            dropped.append(f"{filing['id']}: {error}")
+        if path.exists():
+            filing.pop("found", None)
+            try:
+                found = read(path)
+                if "opens" not in found:
+                    raise ValueError("no opening and closing dates")
+            except (ValueError, PyPdfError) as error:
+                dropped.append(f"{filing['id']}: {error}")
+                continue
+            filing["found"] = found
+        elif "found" in filing:
+            found = filing["found"]
+        else:
             continue
         name = clean_name(filing["name"])
         d = {"slug": pages.get(_key(filing["name"]), slugify(name)), "name": name, "filed": filing["filed"], "page": filing["page"], **found}
@@ -186,7 +194,9 @@ def build() -> None:
     offers = sorted(out.values(), key=lambda d: (d["opens"], d["name"]))
     (SITE / "offers.json").write_text(json.dumps({"checked": saved["checked"]})[:-1] + ', "offers": [\n'
                                       + ",\n".join(json.dumps(d, ensure_ascii=False) for d in offers) + "\n]}\n")
-    print("\n".join(dropped))
+    (RAW / "filings.json").write_text(json.dumps(saved, indent=1, ensure_ascii=False))
+    for line in dropped:
+        print(f"Left out: {line}")
     print(f"{len(offers)} IPOs with dates, {len(dropped)} left out")
 
 

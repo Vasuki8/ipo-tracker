@@ -32,7 +32,7 @@ npm run dev
 
 - **It's hidden from search engines until you set `SITE_URL`** (for example `SITE_URL=https://your-domain.in npm run build`). Without it, every page says `noindex` and `robots.txt` blocks everything.
 - SEBI's website policy asks for permission by email before its material is reproduced. The Bulletin itself only asks for credit, which every page gives.
-- Nothing updates by itself yet. Open IPOs need `sebi_offers` run daily; listed ones need `sebi_bulletin` run once a month.
+- Only the private preview updates by itself, once a day, and only its open and upcoming IPOs (`pipeline/update_preview.sh`). The live site will need its own daily job. Listed IPOs need `sebi_bulletin` run once a month.
 - The name "IPO Tracker" is a placeholder in `src/config.ts`.
 
 ## Where things are
@@ -41,4 +41,5 @@ npm run dev
 - Blue is money to the company, orange is money to selling shareholders, everywhere on the site. Orange is faint against white, so a number or a table always goes with it.
 - `src/lib/offers.ts` works out from India's date which IPOs are open, coming up or closed. `src/scripts/offers.ts` does it again in the reader's browser, so a page built yesterday still groups them correctly.
 - Dates are kept as `YYYY-MM-DD` text and compared as text. They are calendar dates, not moments in time.
+- `scripts/preview.mjs` packages the built site as the private preview: one page that swaps its content, for a viewer where ordinary links don't work.
 - The typeface is Anek Latin, served from `public/fonts` under the Open Font License.
