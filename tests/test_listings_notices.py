@@ -5,7 +5,7 @@ import zipfile
 import pandas as pd
 import pytest
 
-from pipeline import listings, nse_bhavcopy, nse_pr
+from pipeline import listings, notice_coverage, nse_bhavcopy, nse_pr
 
 
 def _new(symbol, isin, day, base, close, *, board="Mainboard", likely=True, reasons="", review=False,
@@ -134,3 +134,10 @@ def test_anchor_notices_match_by_near_spelling_and_nse_list():
     nse = pd.DataFrame({"name": ["BSE Limited"], "isin": ["INE118H01025"]})
     got = notice_coverage.match_anchors(anchors, notices, nse)
     assert got.fillna("").tolist() == ["INE597L01014", "INE934S01014", "INE118H01025", ""]
+
+
+def test_a_bse_listings_board_comes_from_the_group_it_traded_in():
+    listed = pd.DataFrame({"scrip_code": ["544740", "544937", "545072", "545099"], "group": [None, "A", "M", None]})
+    new_bse = pd.DataFrame({"symbol": ["544740", "544937"], "series": ["MT", "A"]})
+    # Unread group but traded as SME (Tipco Engineering); mainboard (NSE); notice only; neither source.
+    assert list(notice_coverage.bse_boards(listed, new_bse)) == ["SME", "Mainboard", "SME", "Unknown"]

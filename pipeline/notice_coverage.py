@@ -26,6 +26,19 @@ ROOT = Path(__file__).resolve().parent.parent
 WORK_DIR = ROOT / "data" / "work"
 
 
+def bse_boards(listings: pd.DataFrame, new_bse: pd.DataFrame) -> pd.Series:
+    """Board of each BSE listing: from the group it first traded in, else the group in its notice.
+
+    BSE's price file goes first because a notice's group can't always be read: Tipco Engineering and
+    Autofurnish (2026) are SME issues whose missing group used to make them mainboard. With neither
+    source the board is "Unknown", never a guess.
+    """
+    traded = new_bse.drop_duplicates("symbol").set_index("symbol")["series"]
+    group = listings["scrip_code"].map(traded).fillna(listings["group"])
+    board = group.isin(bse_bhavcopy.SME_GROUPS).map({True: "SME", False: "Mainboard"})
+    return board.where(group.notna(), "Unknown")
+
+
 def bse_new_listings(year: int) -> pd.DataFrame:
     """Shares that first traded on BSE in the year with a previous close of 0."""
     bse = bse_bhavcopy.load_range(dt.date(year - 1, 12, 1), dt.date(year, 12, 31))
@@ -205,7 +218,7 @@ def run(year: int, letters: bool = True) -> pd.DataFrame:
     bse_only = listings[~listings["issuer"].isin(set(ours["issuer"]))].copy()
     bse_only = pd.DataFrame({
         "isin": bse_only["isin"], "issuer": bse_only["issuer"], "symbol": bse_only["scrip_code"],
-        "board": bse_only["group"].isin(bse_bhavcopy.SME_GROUPS).map({True: "SME", False: "Mainboard"}),
+        "board": bse_boards(bse_only, new_bse),
         "listing_date": pd.to_datetime(bse_only["listing_date"]), "issue_price": None, "listed_on": "BSE only"})
     # An IPO notice for a company our NSE rules left out is a possible miss, not a BSE-only issue.
     on_nse = bse_only["issuer"].isin(excluded.index)
