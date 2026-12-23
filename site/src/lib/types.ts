@@ -1,42 +1,56 @@
 export type Board = 'Mainboard' | 'SME';
-export type Horizon = '30d' | '90d' | '180d' | '1y' | '3y' | '5y' | '10y' | 'Now';
 
-/** One IPO, as pipeline/export_site.py writes it. Returns are % from the issue price; n… is the Nifty 500. */
+/** One IPO, as pipeline/sebi_bulletin.py writes it from SEBI's Bulletin. Money is in ₹ crore, the rest in shares. */
 export interface Ipo {
   slug: string;
   name: string;
-  nameNow?: string;
-  year: number;
+  /** Listing date. When `listedDoubt` is set only the month is right. */
   listed: string;
-  exchange: 'NSE and BSE' | 'NSE' | 'BSE';
+  listedDoubt?: true;
   board: Board;
-  symbol?: string;
-  symbolNow?: string;
-  bseCode?: string;
-  isin: string;
+  /** Which exchange's SME platform; SEBI's table doesn't say where a mainboard IPO listed */
+  platform?: 'NSE' | 'BSE';
   issue: number;
-  open?: number;
-  close?: number;
-  gain?: number;
-  lot?: number;
-  anchorShares?: number;
-  anchorPrice?: number;
-  anchorNotice?: string;
-  notice?: string;
-  lastTrade?: string;
-  events?: [date: string, kind: 'adjust' | 'factor' | 'ends', what: string][];
-  shareChanges?: [date: string, factor: number][];
-  r30d?: number; n30d?: number;
-  r90d?: number; n90d?: number;
-  r180d?: number; n180d?: number;
-  r1y?: number; n1y?: number;
-  r3y?: number; n3y?: number;
-  r5y?: number; n5y?: number;
-  r10y?: number; n10y?: number;
-  rNow?: number; nNow?: number;
-  [buyLater: `buy${number}h${number}` | `idx${number}h${number}`]: number | undefined;
+  face: number;
+  shares: number;
+  /** New shares: this money goes to the company */
+  fresh: number;
+  /** Offer for sale: this money goes to the shareholders who sold */
+  ofs: number;
+  total: number;
+  /** Times subscribed */
+  times?: number;
+  /** Shares for institutions, high-value bidders, retail, and market makers, employees or other reserved groups */
+  qib?: number;
+  nii?: number;
+  rii?: number;
+  other?: number;
+  /** SEBI's table left the anchor investors' shares out of `qib`, and we added them back */
+  anchorsAdded?: true;
+  /** The Bulletin edition it comes from */
+  source: string;
 }
 
-/** Days since listing, value of Rs 100 at the issue price, and the same in the Nifty 500. */
-export interface Path { d: number[]; v: number[]; b: number[] }
-export interface Meta { dataEnd: string; built: string; firstYear: number; lastYear: number }
+/** An IPO whose offer document SEBI has published, as pipeline/sebi_offers.py writes it. */
+export interface Offer {
+  /** Its page. The same address once SEBI's Bulletin has the IPO. */
+  slug: string;
+  name: string;
+  filed: string;
+  /** SEBI's page for the document */
+  page: string;
+  opens: string;
+  closes: string;
+  kind?: 'fresh' | 'sale' | 'both';
+  /** ₹ crore, where the document gives an amount. Otherwise the number of shares, if it gives that. */
+  fresh?: number;
+  sale?: number;
+  freshShares?: number;
+  saleShares?: number;
+  leads: string[];
+  registrar?: string;
+}
+export interface Offers { checked: string; offers: Offer[] }
+
+/** First and last listing month, and where each month came from. */
+export interface Meta { first: string; last: string; editions: { month: string; url: string }[] }

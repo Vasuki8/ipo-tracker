@@ -1,0 +1,99 @@
+---
+import Base from '../layouts/Base.astro';
+import Facts from './Facts.astro';
+import IpoTable from './IpoTable.astro';
+import Split from './Split.astro';
+import type { Offer } from '../lib/types';
+import { checked, mainboard } from '../lib/data';
+import { crore, list, longDate, num, share } from '../lib/format';
+import { onSale, today, when } from '../lib/offers';
+import { sellers } from '../lib/stats';
+
+interface Props { o: Offer }
+const { o } = Astro.props;
+const { fresh, sale } = onSale(o);
+const total = o.kind === 'fresh' ? o.fresh : o.fresh !== undefined && o.sale !== undefined ? o.fresh + o.sale : undefined;
+const byShares = o.freshShares !== undefined && o.saleShares !== undefined;
+const sold = o.kind === 'fresh' ? 0 : o.kind === 'sale' ? 100
+  : total !== undefined ? (o.sale! / total) * 100
+  : byShares ? (o.saleShares! / (o.freshShares! + o.saleShares!)) * 100 : undefined;
+const where = o.kind === 'fresh' ? 'All the shares are new, so all the money goes to the company.'
+  : o.kind === 'sale' ? 'Every share is being sold by existing shareholders, so the company gets nothing.'
+  : sold !== undefined ? `About ${share(sold)} of the money will go to shareholders who are selling.`
+  : 'It sells both new shares and shares that existing shareholders are giving up.';
+// How that compares with IPOs that have already listed
+const more = sold === undefined ? undefined : (mainboard.filter((d) => sellers(d) < sold).length / mainboard.length) * 100;
+const near = total === undefined ? [] : [...mainboard].sort((a, b) =>
+  Math.abs(Math.log2(a.total / total)) + Math.abs(sellers(a) - sold!) / 50 - Math.abs(Math.log2(b.total / total)) - Math.abs(sellers(b) - sold!) / 50).slice(0, 5);
+const facts: [string, string][] = [
+  ['Opens', longDate(o.opens)], ['Closes', longDate(o.closes)], ['Board', 'Mainboard'],
+  ...(fresh ? [['New shares', fresh] as [string, string]] : []), ...(sale ? [['Sold by shareholders', sale] as [string, string]] : []),
+  ['Lead managers', list(o.leads)], ...(o.registrar ? [['Registrar', o.registrar] as [string, string]] : []),
+];
+const dates = `${longDate(o.opens)} to ${longDate(o.closes)}`;
+---
+<Base title={`${o.name} IPO: dates, size and who gets the money`}
+  description={`${o.name}’s mainboard IPO takes bids from ${dates}. ${where} Lead ${o.leads.length > 1 ? 'managers' : 'manager'}: ${list(o.leads)}.`}
+  trail={[{ name: 'Home', href: '/' }, { name: 'Open and upcoming', href: '/upcoming/' }, { name: o.name, href: `/ipo/${o.slug}/` }]}>
+  <header class="wrap head" data-offer data-opens={o.opens} data-closes={o.closes}>
+    <h1>{o.name} IPO</h1>
+    <p class="status" data-when>{when(o, today())}</p>
+    <p class="lede">Bids are taken from {dates}. {where}</p>
+  </header>
+  <div class="wrap body">
+    <div class="stack main">
+      <section class="block">
+        <h2>What’s on sale</h2>
+        {sold !== undefined && <div class="big"><Split fresh={100 - sold} ofs={sold} /></div>}
+        <dl class="ends">
+          {fresh && <div><dt><i class="swatch"></i>New shares, money to the company</dt><dd>{fresh}</dd></div>}
+          {sale && <div><dt><i class="swatch sold"></i>Existing shares, money to those selling</dt><dd>{sale}</dd></div>}
+        </dl>
+        {sold === undefined && <p class="quiet">The prospectus gives one part in rupees and the other in shares, so the split can’t be worked out until the price is set.</p>}
+        {more !== undefined && o.kind !== 'fresh' && <p>That is a larger part going to sellers than in {share(more)} of the {num(mainboard.length)} mainboard IPOs we have on record.</p>}
+      </section>
+      {near.length > 0 && (
+        <section class="block">
+          <h2>Past IPOs like this one</h2>
+          <IpoTable id="near" ipos={near} sorted="none" compact caption={`Mainboard IPOs closest in size (${crore(total!)}) and in how much went to sellers`} />
+        </section>
+      )}
+      <section class="block">
+        <h2>Not known yet</h2>
+        <p>
+          SEBI’s copy of the prospectus leaves out the price band and lot size. The company announces them in newspaper advertisements a few days before bidding opens.
+          The final price, subscription and listing date will appear here once they are in SEBI’s Bulletin, usually one to two months after listing.
+        </p>
+      </section>
+    </div>
+    <aside class="stack">
+      <h2>IPO details</h2>
+      <Facts facts={facts} />
+      <div class="stack sources">
+        <h3>Source</h3>
+        <p><a href={o.page}>Prospectus on SEBI’s site</a>, filed {longDate(o.filed)}. We last checked for new ones on {longDate(checked)}. Companies can change dates after filing.</p>
+      </div>
+    </aside>
+  </div>
+</Base>
+
+<style>
+  .head { padding-block: 1.25rem 0; }
+  .status { margin-block-start: 0.75rem; font-size: clamp(1.25rem, 1.1rem + 0.8vw, 1.625rem); font-weight: 600; }
+  .head .lede { margin-block-start: 0.375rem; }
+  .body { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 2.5rem clamp(2rem, 5vw, 4rem); padding-block: 2.25rem 3rem; }
+  .main { --space: 2.75rem; }
+  .block > :global(* + *) { margin-block-start: 1rem; }
+  .block h2, aside h2 { font-size: clamp(1.375rem, 1.25rem + 0.6vw, 1.75rem); }
+  .big :global(.split) { block-size: 2.5rem; border-radius: var(--radius); }
+  .ends { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem 2rem; }
+  .ends dt { color: var(--ink-2); }
+  .ends dd { font-size: 1.375rem; font-weight: 600; font-stretch: 90%; }
+  .sources { --space: 0.5rem; margin-block-start: 1.5rem; }
+  @media (max-width: 60rem) { .body { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<script>
+  import { regroup } from '../scripts/offers';
+  regroup(document);
+</script>

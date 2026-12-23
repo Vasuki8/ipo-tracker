@@ -2,6 +2,17 @@
 
 Decisions from the first brainstorm (Dec 2026). Change this file when a decision changes.
 
+## Now: a site without share prices (23 Dec 2026)
+The site uses SEBI's records only, and no NSE or BSE data.
+
+- **The angle:** who gets the money. How much of each IPO goes to the company, and how much to shareholders who are selling.
+- **Pages:** open and upcoming IPOs, a page per IPO, who gets the money by size of IPO, a page per year, a filterable list, sources and gaps.
+- **On hold until prices are licensed:** class reports, the when-to-buy study, the report card, and any return after listing.
+- **Not available from SEBI:** live subscription, price band and lot size of open IPOs, upcoming SME IPOs.
+- **Next:** Bulletins before December 2024, a daily refresh, lead manager pages.
+
+The rest of this file is the original plan, with prices.
+
 ## Who it's for
 A public website for two audiences, built on one dataset:
 

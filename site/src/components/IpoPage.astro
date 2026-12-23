@@ -1,0 +1,131 @@
+---
+import Base from '../layouts/Base.astro';
+import Facts from './Facts.astro';
+import IpoTable from './IpoTable.astro';
+import Split from './Split.astro';
+import type { Ipo, Offer } from '../lib/types';
+import { ipos, isWhole, meta, monthsOf, yearOf } from '../lib/data';
+import { crore, list, longDate, month, num, ordinal, rupees, share, times } from '../lib/format';
+import { rank, sellers, setAside, similar } from '../lib/stats';
+
+interface Props { d: Ipo; offer?: Offer }
+const { d, offer } = Astro.props;
+const year = yearOf(d);
+const board = d.board === 'Mainboard' ? 'mainboard' : 'SME';
+const listed = d.listedDoubt ? `in ${month(d.listed)}` : `on ${longDate(d.listed)}`;
+const sold = sellers(d);
+
+const peers = ipos.filter((p) => p.board === d.board && yearOf(p) === year);
+const bidPeers = peers.filter((p) => p.times !== undefined);
+const span = isWhole(year) ? `in ${year}` : `from ${month(monthsOf(year)[0]!)} to ${month(monthsOf(year).at(-1)!)}`;
+const place = (n: number, best: string) => (n === 1 ? `the ${best}` : `the ${ordinal(n)} ${best}`);
+const bySize = rank(d.total, peers.map((p) => p.total));
+const byBids = d.times === undefined ? 0 : rank(d.times, bidPeers.map((p) => p.times!));
+
+const cut = setAside(d);
+const groups = cut && ([['Institutions', cut.qib, d.qib!], ['High-value bidders', cut.nii, d.nii!], ['Retail investors', cut.rii, d.rii!]] as const);
+const edition = meta.editions.find((e) => e.url === d.source)?.month;
+
+const fact = (label: string, value: string | undefined | false): [string, string][] => (value ? [[label, value]] : []);
+const facts = [
+  ...fact('Issue price', rupees(d.issue)),
+  ...fact('Face value', rupees(d.face)),
+  ...fact('Listed', d.listedDoubt ? month(d.listed) : longDate(d.listed)),
+  ...fact('Board', d.platform ? `SME, on ${d.platform}` : 'Mainboard'),
+  ...fact('Shares sold', d.shares !== undefined && num(d.shares)),
+  ...fact('Subscribed', d.times !== undefined && times(d.times)),
+  ...fact('Open for bids', offer && `${longDate(offer.opens)} to ${longDate(offer.closes)}`),
+  ...fact('Lead managers', offer && list(offer.leads)),
+  ...fact('Registrar', offer?.registrar),
+];
+const where = d.ofs === 0 ? 'All of it went to the company.'
+  : d.fresh === 0 ? 'None of it went to the company. Shareholders sold all of it.'
+  : `${crore(d.fresh)} went to the company and ${crore(d.ofs)} to shareholders who sold.`;
+const bids = d.times === undefined ? '' : d.times < 1 ? `Bids covered ${times(d.times).slice(0, -1)} of each share on offer.` : `Investors bid for ${times(d.times).slice(0, -1)} times the shares on offer.`;
+---
+<Base title={`${d.name} IPO: price, size, subscription and who got the money`}
+  description={`${d.name} listed ${listed} at ${rupees(d.issue)} a share and raised ${crore(d.total)}. ${where}${d.times === undefined ? '' : ` Subscribed ${times(d.times)}.`}`}
+  trail={[{ name: 'Home', href: '/' }, { name: String(year), href: `/year/${year}/` }, { name: d.name, href: `/ipo/${d.slug}/` }]}>
+  <header class="wrap head">
+    <h1>{d.name} IPO</h1>
+    <p class="lede">Listed {listed} at {rupees(d.issue)} a share, {d.platform ? `on ${d.platform}’s SME platform` : 'on the mainboard'}.</p>
+    <p class="answer">It raised <strong>{crore(d.total)}</strong>. {where} {bids}</p>
+  </header>
+
+  <div class="wrap body">
+    <div class="stack main">
+      <section class="block">
+        <h2>Where the money went</h2>
+        <div class="big"><Split fresh={d.fresh} ofs={d.ofs} /></div>
+        <dl class="ends">
+          <div><dt><i class="swatch"></i>To the company, for new shares</dt><dd>{d.fresh ? crore(d.fresh) : 'Nothing'}</dd>{d.fresh > 0 && d.ofs > 0 && <dd class="quiet">{share(100 - sold)}</dd>}</div>
+          <div><dt><i class="swatch sold"></i>To shareholders who sold</dt><dd>{d.ofs ? crore(d.ofs) : 'Nothing'}</dd>{d.fresh > 0 && d.ofs > 0 && <dd class="quiet">{share(sold)}</dd>}</div>
+        </dl>
+      </section>
+
+      {groups && (
+        <section class="block">
+          <h2>How the public offer was divided</h2>
+          <div class="table-wrap" role="region" aria-labelledby="cut-caption" tabindex="0">
+            <table>
+              <caption id="cut-caption">Shares for each kind of investor{d.anchorsAdded && '. SEBI’s table left out the anchor investors that month, so we added them to the institutions'}</caption>
+              <thead><tr><th scope="col">Investors</th><th scope="col">Shares</th><th scope="col">Share of the offer</th></tr></thead>
+              <tbody>{groups.map(([name, part, shares]) => (
+                <tr><th scope="row">{name}</th><td>{num(shares)}</td><td><span class="with-bar"><span class="part"><i style={`inline-size:${part.toFixed(1)}%`}></i></span>{share(part)}</span></td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+          {d.other !== undefined && d.other > 0 && <p class="quiet">Another {num(d.other)} shares were set aside for {board === 'SME' ? 'the market maker or other reserved groups' : 'employees or other reserved groups'}.</p>}
+        </section>
+      )}
+      {!cut && <p class="note">SEBI’s figures for how this offer was divided between institutions and retail investors don’t add up, so we’ve left them out.</p>}
+
+      <section class="block">
+        <h2>Compared with other {board} IPOs</h2>
+        <p>
+          It was {place(bySize, 'largest')} of the {num(peers.length)} {board} IPOs that listed {span}{byBids > 0 && `, and ${place(byBids, 'most subscribed')}`}.
+        </p>
+        <h3>Closest in size and in how much went to sellers</h3>
+        <IpoTable id="similar" ipos={similar(d, ipos)} sorted="none" compact caption={`${d.board === 'Mainboard' ? 'Mainboard' : 'SME'} IPOs most like this one, nearest first`} />
+        <p><a href={`/year/${year}/`}>All IPOs of {year}</a></p>
+      </section>
+    </div>
+
+    <aside class="stack">
+      <h2>IPO details</h2>
+      <Facts facts={facts} />
+      {d.listedDoubt && <p class="quiet">SEBI’s listing date for this IPO is a few days early, so we show the month only.</p>}
+      <div class="stack sources">
+        <h3>Sources</h3>
+        <ul>
+          <li><a href={d.source}>SEBI Bulletin{edition && `, table for ${month(edition)}`}</a></li>
+          {offer && <li><a href={offer.page}>Prospectus on SEBI’s site</a></li>}
+        </ul>
+      </div>
+    </aside>
+  </div>
+</Base>
+
+<style>
+  .head { padding-block: 1.25rem 0; }
+  .head .lede { margin-block-start: 0.625rem; }
+  .answer { margin-block-start: 1.25rem; font-size: clamp(1.25rem, 1.1rem + 0.8vw, 1.625rem); line-height: 1.35; max-inline-size: 46ch; }
+  .answer strong { font-weight: 640; }
+  .body { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 2.5rem clamp(2rem, 5vw, 4rem); padding-block: 2.25rem 3rem; }
+  .main { --space: 2.75rem; }
+  .block > :global(* + *) { margin-block-start: 1rem; }
+  .block h2, aside h2 { font-size: clamp(1.375rem, 1.25rem + 0.6vw, 1.75rem); }
+  .block h3 { margin-block-start: 1.5rem; }
+  .big :global(.split) { block-size: 2.5rem; border-radius: var(--radius); }
+  .ends { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem 2rem; }
+  .ends div { display: flex; flex-wrap: wrap; gap: 0 0.5rem; align-items: baseline; }
+  .ends dt { flex-basis: 100%; color: var(--ink-2); }
+  .ends dd { font-size: 1.375rem; font-weight: 600; font-stretch: 90%; }
+  .ends dd.quiet { font-size: inherit; font-weight: 400; }
+  .part { text-align: start; }
+  .part i { display: block; block-size: 0.5rem; border-radius: 0 4px 4px 0; background: var(--ink-2); }
+  .note { padding: 1rem 1.125rem; background: var(--surface-2); border-radius: var(--radius); max-inline-size: 62ch; }
+  .sources { --space: 0.5rem; }
+  aside > .sources, aside > .quiet { margin-block-start: 1.5rem; }
+  @media (max-width: 60rem) { .body { grid-template-columns: minmax(0, 1fr); } }
+</style>

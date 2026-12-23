@@ -1,0 +1,6 @@
+---
+/** The small bar that shows where an IPO's money went. Decorative: the numbers beside it say the same. */
+interface Props { fresh: number; ofs: number }
+const { fresh, ofs } = Astro.props;
+---
+<span class="split" aria-hidden="true">{fresh > 0 && <i style={`flex-grow:${fresh}`} />}{ofs > 0 && <i class="sold" style={`flex-grow:${ofs}`} />}</span>

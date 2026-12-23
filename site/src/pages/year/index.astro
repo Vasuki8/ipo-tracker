@@ -2,14 +2,15 @@
 import Base from '../../layouts/Base.astro';
 import YearTable from '../../components/YearTable.astro';
 import { ipos, meta } from '../../lib/data';
-import { num } from '../../lib/format';
+import { month, num } from '../../lib/format';
+const span = `${month(meta.first)} to ${month(meta.last)}`;
 ---
-<Base title={`Indian IPOs by year, ${meta.firstYear} to ${meta.lastYear}: counts and returns`}
-  description={`How many companies listed each year since ${meta.firstYear}, what a typical IPO returned after one, three and five years, and how many beat the Nifty 500.`}
+<Base title={`Indian IPOs by year: counts, money raised and subscription`}
+  description={`How many companies listed in India each year from ${span}, how much they raised, how much of it went to selling shareholders and how heavily they were subscribed.`}
   trail={[{ name: 'Home', href: '/' }, { name: 'By year', href: '/year/' }]}>
   <section class="wrap page stack">
     <h1>IPOs by year</h1>
-    <p class="lede">{num(ipos.length)} companies listed from {meta.firstYear} to {meta.lastYear}. Returns are what a typical mainboard IPO made for someone who got shares at the issue price.</p>
+    <p class="lede">{num(ipos.length)} companies listed from {span}. Earlier years are in SEBI’s older Bulletins and aren’t here yet.</p>
     <YearTable />
   </section>
 </Base>

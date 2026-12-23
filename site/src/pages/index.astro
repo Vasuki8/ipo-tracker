@@ -1,124 +1,71 @@
 ---
 import Base from '../layouts/Base.astro';
-import HomeChart from '../components/HomeChart.astro';
+import IpoTable from '../components/IpoTable.astro';
+import MonthChart from '../components/MonthChart.astro';
+import OfferList from '../components/OfferList.astro';
+import Split from '../components/Split.astro';
 import YearTable from '../components/YearTable.astro';
-import Return from '../components/Return.astro';
-import { ipos, mainboard, meta, sme, years } from '../lib/data';
-import { made, num, pct, share } from '../lib/format';
-import { BUY_POINTS, buyingLater, claim, horizon, HORIZONS, summarise } from '../lib/stats';
+import { ipos, mainboard, meta, offers, sme } from '../lib/data';
+import { crore, month, num, share, times } from '../lib/format';
+import { claim, median, sellers, summarise } from '../lib/stats';
 
-const by = Object.fromEntries(HORIZONS.map((h) => [h.key, horizon(mainboard, h.key)]));
-claim(by['30d']!.beatPct > 55 && by['5y']!.beatPct < 45 && by['10y']!.beatPct < 45,
-  'Most Indian IPOs start out ahead of the market. Most end up behind it.');
-
-// The same companies all the way through, so the fall isn't just older years being worse years.
-const old = mainboard.filter((d) => d.r10y !== undefined);
-const same = Object.fromEntries(HORIZONS.map((h) => [h.key, horizon(old, h.key)]));
-claim(same['10y']!.beatPct < same['1y']!.beatPct, 'The same IPOs did worse against the index after ten years than after one.');
-
-// The first two points only, so that every IPO with a full year behind it counts.
-const buy = buyingLater(mainboard, 1, BUY_POINTS.slice(0, 2));
-const [issue, close] = [buy[0]!, buy[1]!];
-claim(issue.median > 10 && close.median < 3 && close.beatPct < 45, 'Most of the gain goes to those who got an allotment');
-
-const now = summarise(mainboard.map((d) => [d.rNow, d.nNow]));
-const doubled = mainboard.filter((d) => d.r5y! >= 100).length;
-const halved = mainboard.filter((d) => d.r5y! <= -50).length;
-const ranked = [...mainboard].sort((a, b) => b.rNow! - a.rNow!);
-const sum = (l: typeof ranked) => l.reduce((t, d) => t + d.rNow!, 0);
-const best = Math.round(ranked.length / 10);
-const bestShare = (sum(ranked.slice(0, best)) / sum(ranked)) * 100;
-claim(bestShare > 60, 'A few companies make most of the money');
-const lists = [
-  { title: 'Highest since listing', items: ranked.slice(0, 6) },
-  { title: 'Lowest since listing', items: ranked.slice(-6).reverse() },
-];
+const main = summarise(mainboard);
+const typical = median(mainboard.map(sellers));
+const sold = Math.round(main.sellers);
+claim(main.sellers > 50 && typical < 40, 'A few very large sales pull that up.');
+const small = summarise(sme);
+claim(small.sellers < 15, 'SME IPOs are different: nearly all the money goes to the company.');
+const latest = [...ipos].reverse().slice(0, 10);
+const span = `${month(meta.first)} to ${month(meta.last)}`;
 ---
-<Base
-  title={`Indian IPO returns since ${meta.firstYear}, against the Nifty 500`}
-  description={`How ${num(ipos.length)} Indian IPOs did after listing. ${share(by['1y']!.beatPct)} of mainboard IPOs beat the Nifty 500 after one year, ${share(by['5y']!.beatPct)} after five.`}
->
+<Base title="Indian IPOs: what was sold, who got the money and how many people bid"
+  description={`${num(ipos.length)} mainboard and SME IPOs listed in India from ${span}, with issue price, size, subscription and how much went to selling shareholders. Plus IPOs open now.`}>
   <section class="wrap hero">
-    <h1>Most Indian IPOs start out ahead of the market. Most end up behind it.</h1>
-    <p class="lede">
-      All {num(mainboard.length)} mainboard IPOs on the NSE from {years[0]} to {years.at(-1)}, bought at the issue price
-      and compared with the Nifty 500 over the same days.
-    </p>
-    <HomeChart />
-    <p class="quiet">
-      Older IPOs aren’t the whole reason. Follow only the {same['10y']!.n} that have been listed for ten years and the share
-      ahead of the Nifty 500 goes from {share(same['1y']!.beatPct)} after one year to {share(same['5y']!.beatPct)} after five
-      and {share(same['10y']!.beatPct)} after ten.
-    </p>
-  </section>
-
-  <section class="section">
-    <div class="wrap two">
-      <div class="stack">
-        <h2>Most of the gain goes to those who got an allotment</h2>
-        <p>
-          Someone allotted shares at the issue price {made(issue.median)} in a typical first year. Someone who bought at the
-          close on day one {made(close.median)} over theirs, and {share(100 - close.beatPct)} of the time would have
-          done better in the Nifty 500. That covers the {num(issue.n)} mainboard IPOs listed for at least a year.
-        </p>
-        <p><a href="/when-to-buy/">See how waiting one, three, six or twelve months changes it</a></p>
+    <div>
+      <h1>Of every ₹100 invested in mainboard IPOs, ₹{sold} went to shareholders who were selling.</h1>
+      <div class="hundred">
+        <Split fresh={100 - sold} ofs={sold} />
+        <p><span>₹{100 - sold} to the companies</span><span>₹{sold} to sellers</span></p>
       </div>
-      <dl class="pair">
-        <div><dt>Bought at the issue price</dt><dd>{pct(issue.median)}</dd><dd class="sub">median after 1 year</dd></div>
-        <div><dt>Bought at the first day’s close</dt><dd>{pct(close.median)}</dd><dd class="sub">median after 1 year</dd></div>
-      </dl>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="wrap stack">
-      <h2>A few companies make most of the money</h2>
-      <p>
-        Put the same amount into every mainboard IPO at its issue price, and the best {num(best)} of the {num(ranked.length)} would account for{' '}
-        {share(bestShare)} of your total gain. The typical one has {made(now.median)} since listing.
-        After five years, {num(doubled)} of {num(by['5y']!.n)} had at least doubled and {num(halved)} had lost half or more.
+      <p class="lede">
+        That covers all {num(mainboard.length)} mainboard IPOs listed in India from {span},
+        which raised {crore(main.raised)}. A few very large sales pull it up: in a typical IPO, sellers took {share(typical)}.
       </p>
-      <div class="two lists">
-        {lists.map((l) => (
-          <div>
-            <h3>{l.title}</h3>
-            <ol>
-              {l.items.map((d) => (
-                <li>
-                  <a href={`/ipo/${d.slug}/`}>{d.name}</a>
-                  <span class="quiet">{d.year}</span>
-                  <span class="made"><Return ret={d.rNow} index={d.nNow} /></span>
-                </li>
-              ))}
-            </ol>
-          </div>
-        ))}
-      </div>
+      <p><a href="/who-gets-the-money/">Who gets the money, by size of IPO</a></p>
+    </div>
+    <div class="now">
+      <OfferList offers={offers} groups={['open', 'soon']} level={2} brief />
+      <p><a href="/upcoming/">Dates, sizes and recently closed IPOs</a></p>
     </div>
   </section>
 
-  <section class="section">
-    <div class="wrap stack">
-      <h2>Year by year</h2>
-      <p>Open a year to see every IPO in it, including {num(sme.length + ipos.filter((d) => d.board === 'SME' && d.rNow === undefined).length)} small-company (SME) issues.</p>
-      <YearTable />
-    </div>
-  </section>
+  <section class="section"><div class="wrap">
+    <MonthChart><Fragment slot="title">Money raised by mainboard IPOs, month by month</Fragment></MonthChart>
+  </div></section>
+
+  <section class="section"><div class="wrap stack">
+    <h2>Latest listings</h2>
+    <IpoTable id="latest" ipos={latest} caption={`The 10 newest in SEBI’s Bulletin, which runs to ${month(meta.last)}`} />
+    <p><a href="/screener/">Search and filter all {num(ipos.length)}</a></p>
+  </div></section>
+
+  <section class="section"><div class="wrap stack">
+    <h2>Year by year</h2>
+    <p>
+      SME IPOs are different: {share(100 - small.sellers)} of the money went to the companies. They are also far smaller.
+      The typical one raised {crore(small.size)} and drew bids for {times(small.times).slice(0, -1)} times the shares on offer.
+    </p>
+    <YearTable />
+  </div></section>
 </Base>
 
 <style>
-  .hero { padding-block: clamp(1.75rem, 4vw, 3rem) clamp(2rem, 4vw, 3rem); }
-  .hero h1 { max-inline-size: 26ch; }
-  .hero .lede { margin-block: 1rem 2rem; }
-  .hero > .quiet { margin-block-start: 1.5rem; }
-  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 2rem clamp(2rem, 6vw, 5rem); }
-  .two.wrap { align-items: center; }
-  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
-  .pair dt { font-weight: 500; line-height: 1.3; }
-  .pair dd { font-size: clamp(2.25rem, 1.5rem + 3vw, 3.75rem); font-weight: 640; font-stretch: 86%; line-height: 1.15; }
-  .pair .sub { font: inherit; color: var(--ink-2); }
-  .lists { --space: 1.5rem; }
-  .lists li { display: grid; grid-template-columns: 1fr auto 6.25rem; gap: 0.75rem; align-items: baseline; padding-block: 0.5rem; border-block-end: 1px solid var(--line); }
-  .lists h3 { margin-block-end: 0.375rem; }
-  .made { text-align: end; font-variant-numeric: tabular-nums; }
+  .hero { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 2.5rem clamp(2rem, 6vw, 5rem); padding-block: clamp(1.75rem, 4vw, 3.25rem) clamp(2.25rem, 5vw, 4rem); }
+  h1 { font-size: clamp(2.125rem, 1.35rem + 2.9vw, 3.375rem); }
+  .hundred { margin-block: 1.75rem 1.5rem; }
+  .hundred :global(.split) { block-size: 3.25rem; border-radius: var(--radius); }
+  .hundred p { display: flex; justify-content: space-between; margin-block-start: 0.375rem; max-inline-size: none; font-weight: 560; }
+  .lede { margin-block: 0 1rem; }
+  .now > p { margin-block-start: 1rem; }
+  @media (max-width: 56rem) { .hero { grid-template-columns: minmax(0, 1fr); } }
 </style>

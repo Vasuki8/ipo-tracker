@@ -1,0 +1,83 @@
+---
+import Base from '../layouts/Base.astro';
+import IpoTable from '../components/IpoTable.astro';
+import Split from '../components/Split.astro';
+import { mainboard, meta, sme } from '../lib/data';
+import { crore, month, num, plural, share } from '../lib/format';
+import { claim, sellers, summarise } from '../lib/stats';
+
+const all = summarise(mainboard);
+const small = summarise(sme);
+const edges = [0, 500, 1000, 3000, Infinity];
+const bands = edges.slice(0, -1).map((from, i) => {
+  const to = edges[i + 1]!;
+  const ipos = mainboard.filter((d) => d.total >= from && d.total < to);
+  return { label: i === 0 ? `Under ${crore(to)}` : to === Infinity ? `${crore(from)} or more` : `₹${num(from)} to ${num(to)} crore`, ...summarise(ipos) };
+});
+claim(bands.every((b, i) => i === 0 || b.sellers > bands[i - 1]!.sellers), 'The bigger the IPO, the more of it is a sale');
+
+const none = mainboard.filter((d) => d.ofs === 0).length;
+const only = mainboard.filter((d) => d.fresh === 0);
+const most = mainboard.filter((d) => sellers(d) > 50).length;
+const bySale = [...mainboard].sort((a, b) => b.ofs - a.ofs).slice(0, 10);
+const byNew = [...mainboard].sort((a, b) => b.fresh - a.fresh).slice(0, 10);
+const span = `${month(meta.first)} to ${month(meta.last)}`;
+---
+<Base title={`Who gets the money in an Indian IPO: ${share(all.sellers)} went to sellers`}
+  description={`Of ${crore(all.raised)} raised by ${num(all.n)} mainboard IPOs, ${share(all.sellers)} went to shareholders selling their own shares. The share by IPO size, and the largest sales.`}
+  trail={[{ name: 'Home', href: '/' }, { name: 'Who gets the money', href: '/who-gets-the-money/' }]}>
+  <article class="wrap page">
+    <h1>Who gets the money in an IPO?</h1>
+    <p class="lede">
+      An IPO can sell two kinds of share. New shares bring money into the company. Existing shares, called an “offer for sale”,
+      bring it to whoever owned them: founders, funds, a parent company or the government.
+    </p>
+    <p>
+      From {span}, {num(all.n)} mainboard IPOs raised {crore(all.raised)}. Of that, {crore(all.ofs)}, or {share(all.sellers)}, went to
+      shareholders who were selling. {num(none)} had no such sale at all, {num(most)} sent more than half the money to sellers, and in {num(only.length)} the company got nothing.
+    </p>
+
+    <section class="stack">
+      <h2>The bigger the IPO, the more of it is a sale</h2>
+      <p class="key"><span><i class="swatch"></i>To the company</span><span><i class="swatch sold"></i>To selling shareholders</span></p>
+      <table class="bands">
+        <caption class="visually-hidden">Where the money went, by size of mainboard IPO</caption>
+        <thead class="visually-hidden"><tr><th scope="col">Size of IPO</th><th scope="col">Company and sellers</th></tr></thead>
+        <tbody>{bands.map((b) => (
+          <tr>
+            <th scope="row">{b.label}<small>{plural(b.n, 'IPO')}, {crore(b.raised)}</small></th>
+            <td><Split fresh={b.fresh} ofs={b.ofs} /><span class="ends"><span>{share(100 - b.sellers)}</span><span>{share(b.sellers)}</span></span></td>
+          </tr>
+        ))}</tbody>
+      </table>
+    </section>
+
+    <section class="stack">
+      <h2>What a sale does and doesn’t tell you</h2>
+      <p>A large sale isn’t a warning by itself. Venture and private equity funds have to sell at some point, and an IPO is a normal way to do it. A government stake sale brings the company nothing either.</p>
+      <p>It does tell you what your money is for. If the company gets none of it, the IPO pays for no new factory and repays no loan. The prospectus names who is selling and how much.</p>
+      <p>SME IPOs rarely work this way. Across {num(small.n)} of them, {share(small.sellers)} of the money went to sellers.</p>
+    </section>
+
+    <section class="stack">
+      <h2>The most money taken by sellers</h2>
+      <IpoTable id="sales" ipos={bySale} sorted="none" caption="Mainboard IPOs, largest offer for sale first" />
+    </section>
+    <section class="stack">
+      <h2>The most money raised for the company</h2>
+      <IpoTable id="new" ipos={byNew} sorted="none" caption="Mainboard IPOs, largest issue of new shares first" />
+    </section>
+  </article>
+</Base>
+
+<style>
+  .page { padding-block: 1.5rem 3rem; }
+  .page > p { margin-block-start: 1rem; }
+  .page > section { margin-block-start: clamp(2.5rem, 5vw, 3.75rem); }
+  .bands { max-inline-size: 52rem; }
+  .bands tbody th { inline-size: 14rem; min-inline-size: 9rem; background: none; }
+  .bands td { white-space: normal; vertical-align: middle; }
+  .bands td :global(.split) { block-size: 1.5rem; }
+  .bands tr:hover > * { background: none; }
+  .ends { display: flex; justify-content: space-between; margin-block-start: 0.25rem; }
+</style>

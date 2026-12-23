@@ -1,13 +1,19 @@
 # Website
 
-A static site built with Astro: one page per IPO, one per listing year, a filterable list, a page on buying after listing, and the methodology.
+A static site built with Astro: who gets the money in Indian IPOs. One page per IPO, open and upcoming IPOs, one page per listing year, a filterable list, and the sources and gaps.
+
+Everything on it comes from SEBI. It uses no NSE or BSE data, because publishing that needs a licence.
 
 ## Run it
 
-The data isn't in git. Make it first, from the repository's top folder (see `pipeline/README.md`):
+Listed IPOs are in git (`sebi/`). Open and upcoming ones aren't, because they go out of date within days. Get them first, from the repository's top folder:
 
 ```bash
-python -m pipeline.export_site
+python -m pipeline.sebi_offers fetch
+```
+
+```bash
+python -m pipeline.sebi_offers build
 ```
 
 Then, from this folder:
@@ -25,12 +31,14 @@ npm run dev
 ## Before it goes live
 
 - **It's hidden from search engines until you set `SITE_URL`** (for example `SITE_URL=https://your-domain.in npm run build`). Without it, every page says `noindex` and `robots.txt` blocks everything.
-- Pages for IPOs listed only on BSE stay `noindex` and out of the sitemap, because they have no returns yet.
+- SEBI's website policy asks for permission by email before its material is reproduced. The Bulletin itself only asks for credit, which every page gives.
+- Nothing updates by itself yet. Open IPOs need `sebi_offers` run daily; listed ones need `sebi_bulletin` run once a month.
 - The name "IPO Tracker" is a placeholder in `src/config.ts`.
-- Whether a public site may show exchange data without a licence is still open.
 
 ## Where things are
 
-- `src/lib/stats.ts` works out every median and percentage. `claim()` stops the build if the data no longer supports a sentence written on a page, so headlines can't go stale unnoticed.
-- Blue circles beat the Nifty 500 and red squares fell behind it, everywhere on the site. The shape matters as much as the colour, for readers who can't tell the two apart.
+- `src/lib/stats.ts` works out every total, median and percentage. `claim()` stops the build if the data no longer supports a sentence written on a page, so headlines can't go stale unnoticed.
+- Blue is money to the company, orange is money to selling shareholders, everywhere on the site. Orange is faint against white, so a number or a table always goes with it.
+- `src/lib/offers.ts` works out from India's date which IPOs are open, coming up or closed. `src/scripts/offers.ts` does it again in the reader's browser, so a page built yesterday still groups them correctly.
+- Dates are kept as `YYYY-MM-DD` text and compared as text. They are calendar dates, not moments in time.
 - The typeface is Anek Latin, served from `public/fonts` under the Open Font License.

@@ -1,11 +1,11 @@
 ---
-import { ipos } from '../lib/data';
+import { ipos, pending } from '../lib/data';
 import { num } from '../lib/format';
 ---
 <search>
   <form action="/screener/" class="find" data-find>
     <label class="visually-hidden" for="find">Find a company</label>
-    <input id="find" name="q" type="search" placeholder={`Find any of ${num(ipos.length)} IPOs`} autocomplete="off"
+    <input id="find" name="q" type="search" placeholder={`Find any of ${num(ipos.length + pending.length)} IPOs`} autocomplete="off"
       role="combobox" aria-expanded="false" aria-controls="find-list" aria-autocomplete="list" />
     <ul id="find-list" role="listbox" aria-label="Companies" hidden></ul>
   </form>
@@ -33,7 +33,7 @@ import { num } from '../lib/format';
     let shown: Entry[] = [];
     let active = -1;
 
-    // The list is 60 KB, so it loads when the box is first used.
+    // The list loads when the box is first used.
     const load = () => (entries ??= fetch('/data/search.json').then((r) => {
       if (!r.ok) throw new Error(`search.json: ${r.status}`);
       return r.json();
@@ -77,7 +77,7 @@ import { num } from '../lib/format';
         li.role = 'option';
         li.setAttribute('aria-selected', 'false');
         const small = document.createElement('small');
-        small.textContent = `${e[2] ? `Now ${e[2]}. ` : ''}Listed ${e[3]}`;
+        small.textContent = e[2];
         li.append(e[1], small);
         li.addEventListener('pointerdown', (ev) => ev.preventDefault()); // keep focus until the click
         li.addEventListener('click', () => go(e));

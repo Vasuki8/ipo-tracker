@@ -1,9 +1,36 @@
 # Data pipeline
 
-Builds an IPO list and post-listing returns from files the exchanges publish openly.
+Two separate pipelines:
+
+- **SEBI's records**, which the website uses.
+- **NSE and BSE files**, used for the data test and for private checks. Nothing from them is on the website or in git. The exchanges' terms ask for written consent before automated downloading, so don't run these downloaders until you have it.
+
 See `docs/data-test-findings.md` for what was tested and what was found.
 
-## Sources used
+## SEBI's records
+
+| Module | Source | What it gives |
+|---|---|---|
+| `sebi_bulletin.py` | The company-wise table in SEBI's monthly Bulletin (Excel) | Listed IPOs, mainboard and SME: listing date, issue price, money to the company and to selling shareholders, times subscribed, and shares for each kind of investor. Out about 3 to 8 weeks after listing. |
+| `sebi_offers.py` | The newest prospectuses on SEBI's site (PDF) | Open and upcoming mainboard IPOs: dates, size, lead managers, registrar. No price band or lot size, which these documents leave blank. |
+
+```bash
+# Once a month
+python -m pipeline.sebi_bulletin fetch
+python -m pipeline.sebi_bulletin build
+```
+
+```bash
+# Daily
+python -m pipeline.sebi_offers fetch
+python -m pipeline.sebi_offers build
+```
+
+`build` writes to `site/sebi/`. It checks that the parts of each row agree, blanks the ones that don't, and prints every row that needs a look. It stops if a month is missing or if a month the site already has would be lost. Corrections and misspelt names go in `sebi_known_issues.json`.
+
+Only the first page of each SEBI list is used, because the site refuses automated requests for the others. `sebi_editions.json` keeps the address of every Bulletin seen so far, so an edition can still be downloaded after it leaves the first page. To add an older year, put its Excel files in `data/raw/sebi_bulletin/` and add each one to `sebi_editions.json`.
+
+## NSE and BSE files
 
 | Module | Source | What it gives |
 |---|---|---|
@@ -17,7 +44,7 @@ See `docs/data-test-findings.md` for what was tested and what was found.
 
 Not used:
 - `www.nseindia.com` and `api.bseindia.com`: both refuse cloud servers (Akamai "Access Denied").
-- SEBI's filings list: refuses automated paging.
+- SEBI's filings list beyond its first page: refuses automated paging.
 - Chittorgarh: its robots.txt blocks AI agents.
 
 All requests are sequential, with a 0.5 s pause and an identifying user agent.
@@ -65,7 +92,7 @@ Downloads go to `data/raw/` (not committed). Results go to `data/work/`:
 - `bse_notice_coverage_<year>.csv`: one row per IPO (NSE IPOs plus BSE-only issues) with the notices' issue price, listing date, lot size, anchor shares and price, and lead managers where the letter names them
 - `bse_other_new_listings_<year>.csv`: every share that first traded on BSE in the year without an IPO listing notice, labelled by the notice that explains it (demerger, rights, relisting and so on). Rows labelled "no notice", "other" or "mentions a public issue" need a look by hand
 
-## For the website
+## Returns after listing (not published)
 
 ```bash
 # Returns after 1, 3, 5 and 10 years and to the last price file, plus buying later than the issue
@@ -73,7 +100,7 @@ python -m pipeline.long_returns
 ```
 
 ```bash
-# Writes site/data/*.json (not in git); see site/README.md
+# Writes site/data/*.json (not in git). The website stopped using these when it moved to SEBI's records
 python -m pipeline.export_site
 ```
 

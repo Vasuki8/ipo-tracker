@@ -1,0 +1,31 @@
+---
+import Base from '../layouts/Base.astro';
+import OfferList from '../components/OfferList.astro';
+import { checked, offers } from '../lib/data';
+import { longDate, plural } from '../lib/format';
+---
+<Base title="Open and upcoming mainboard IPOs in India: dates and what’s on sale"
+  description={`Mainboard IPOs open for bids now, opening soon and just closed, with dates and how much goes to selling shareholders. From ${plural(offers.length, 'prospectus', 'prospectuses')} on SEBI’s site.`}
+  trail={[{ name: 'Home', href: '/' }, { name: 'Open and upcoming', href: '/upcoming/' }]}>
+  <section class="wrap page stack">
+    <h1>Open and upcoming IPOs</h1>
+    <p class="lede">
+      Mainboard IPOs with a prospectus on SEBI’s site, last checked on {longDate(checked)}. New shares raise money for the company.
+      Shares sold by shareholders raise money for them.
+    </p>
+    <div class="lists"><OfferList offers={offers} /></div>
+    <div class="notes stack">
+      <h2>What this list leaves out</h2>
+      <p>The price band and lot size. SEBI’s copy of each prospectus leaves them blank, because companies announce them in newspaper advertisements a few days before bidding.</p>
+      <p>SME IPOs. Their prospectuses go to the exchanges, not to the SEBI list we read.</p>
+      <p>Changes made after the prospectus. A company can extend its dates or change its offer, so check with your broker before you bid.</p>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .page { padding-block: 1.5rem 3rem; }
+  .lists { margin-block-start: 2.25rem; }
+  .notes { margin-block-start: 3.5rem; --space: 0.75rem; }
+  .notes h2 { font-size: 1.375rem; }
+</style>

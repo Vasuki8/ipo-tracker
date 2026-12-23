@@ -1,33 +1,31 @@
 ---
 import Base from '../../layouts/Base.astro';
 import { ipos, meta, years } from '../../lib/data';
-import { num } from '../../lib/format';
+import { month, num } from '../../lib/format';
 
+const span = `${month(meta.first)} to ${month(meta.last)}`;
 const heads: [label: string, key: string, type: 'text' | 'number'][] = [
-  ['Company', '1', 'text'], ['Listed', '6', 'text'], ['Issue price', '7', 'number'], ['First day', '8', 'number'],
-  ['1 year', '9', 'number'], ['3 years', '11', 'number'], ['5 years', '13', 'number'], ['10 years', '15', 'number'], ['Since listing', '17', 'number'],
+  ['Company', 'name', 'text'], ['Listed', 'listed', 'text'], ['Raised, ₹\u00a0crore', 'total', 'number'],
+  ['To sellers', 'sold', 'number'], ['Subscribed', 'times', 'number'], ['Issue price', 'issue', 'number'],
 ];
 ---
-<Base title={`All ${num(ipos.length)} Indian IPOs since ${meta.firstYear}: filter by year, board and return`}
-  description={`Search and filter every mainboard and SME IPO from ${meta.firstYear} to ${meta.lastYear} by listing year, returns after one to ten years, and whether it beat the Nifty 500.`}
+<Base title={`All ${num(ipos.length)} Indian IPOs, ${span}: filter by size, subscription and seller share`}
+  description={`Search and filter every mainboard and SME IPO listed from ${span} by size, how heavily it was subscribed and how much of the money went to selling shareholders. Free CSV download.`}
   trail={[{ name: 'Home', href: '/' }, { name: 'All IPOs', href: '/screener/' }]}>
   <section class="wrap page stack">
-    <h1>All IPOs, {meta.firstYear} to {meta.lastYear}</h1>
+    <h1>All IPOs, {span}</h1>
     <form class="filters" data-filters>
-      <div class="field grow"><label for="q">Company or symbol</label><input id="q" name="q" type="search" autocomplete="off" /></div>
-      <div class="field wide"><label for="board">Board</label>
-        <select id="board" name="board"><option value="">Mainboard and SME</option><option value="main">Mainboard</option><option value="sme">SME</option></select></div>
-      <div class="field"><label for="from">Listed from</label>
-        <select id="from" name="from"><option value="">{years[0]}</option>{years.slice(1).map((y) => <option value={y}>{y}</option>)}</select></div>
-      <div class="field"><label for="to">to</label>
-        <select id="to" name="to"><option value="">{years.at(-1)}</option>{years.slice(0, -1).reverse().map((y) => <option value={y}>{y}</option>)}</select></div>
-      <div class="field"><label for="result">Result</label>
-        <select id="result" name="result">
-          <option value="">Any</option><option value="ahead">Beat the Nifty 500</option><option value="behind">Fell behind it</option>
-          <option value="doubled">At least doubled</option><option value="halved">Lost half or more</option><option value="stopped">No longer traded on NSE</option>
-        </select></div>
-      <div class="field"><label for="over">after</label>
-        <select id="over" name="over"><option value="1y">1 year</option><option value="3y">3 years</option><option value="5y">5 years</option><option value="10y">10 years</option><option value="now">Since listing</option></select></div>
+      <div class="field grow"><label for="q">Company</label><input id="q" name="q" type="search" autocomplete="off" /></div>
+      <div class="field"><label for="board">Board</label>
+        <select id="board" name="board"><option value="">Any</option><option value="main">Mainboard</option><option value="sme">SME</option></select></div>
+      <div class="field"><label for="year">Listed in</label>
+        <select id="year" name="year"><option value="">Any year</option>{[...years].reverse().map((y) => <option value={y}>{y}</option>)}</select></div>
+      <div class="field"><label for="size">Raised</label>
+        <select id="size" name="size"><option value="">Any amount</option><option value="s">Under ₹50 crore</option><option value="m">₹50 to 500 crore</option><option value="l">₹500 to 3,000 crore</option><option value="xl">₹3,000 crore or more</option></select></div>
+      <div class="field"><label for="money">Money went to</label>
+        <select id="money" name="money"><option value="">Anyone</option><option value="company">The company only</option><option value="mixed">Company and sellers</option><option value="most">Mostly sellers</option><option value="sellers">Sellers only</option></select></div>
+      <div class="field"><label for="bids">Subscribed</label>
+        <select id="bids" name="bids"><option value="">Any</option><option value="low">Under 2×</option><option value="mid">2× to 10×</option><option value="high">10× to 100×</option><option value="top">100× or more</option></select></div>
       <button type="reset">Clear filters</button>
     </form>
 
@@ -35,18 +33,17 @@ const heads: [label: string, key: string, type: 'text' | 'number'][] = [
     <noscript><p>The filters need JavaScript. <a href="/year/">Each year’s page</a> lists every IPO without it.</p></noscript>
 
     <div class="table-wrap" role="region" aria-labelledby="all-caption" tabindex="0" data-results hidden>
-      <table id="all">
-        <caption id="all-caption">
-          <span class="key"><span><span class="mark"></span>Beat the Nifty 500</span><span><span class="mark behind"></span>Fell behind it</span><span>Returns are from the issue price, without dividends</span></span>
-        </caption>
+      <table id="all" class="ipos">
+        <caption id="all-caption"><span class="key"><span><i class="swatch"></i>To the company</span><span><i class="swatch sold"></i>To selling shareholders</span></span></caption>
         <thead><tr>{heads.map(([label, key, type]) => (
-          <th scope="col" data-key={key} data-type={type} aria-sort={key === '6' ? 'descending' : undefined}><button type="button" commandfor="all" command="--sort" aria-description="Sortable">{label}</button></th>
+          <th scope="col" data-key={key} data-type={type} class={key === 'listed' ? 'wide-only' : undefined} aria-sort={key === 'listed' ? 'descending' : undefined}><button type="button" commandfor="all" command="--sort" aria-description="Sortable">{label}</button></th>
         ))}</tr></thead>
         <tbody></tbody>
       </table>
     </div>
     <button type="button" class="more" data-more hidden>Show more</button>
     <p class="visually-hidden" role="status" data-sorted></p>
+    <p><a href="/data/indian-ipos.csv" download>Download all {num(ipos.length)} IPOs as CSV</a>. Credit SEBI if you publish it. <a href="/methodology/">What’s missing or left out</a>.</p>
   </section>
 </Base>
 
@@ -61,20 +58,18 @@ const heads: [label: string, key: string, type: 'text' | 'number'][] = [
   .more { inline-size: auto; padding-inline: 1.5rem; cursor: pointer; }
   .more:hover, .filters button:hover { background: var(--surface-2); }
   .found { font-size: 1.1875rem; min-block-size: 1.75rem; max-inline-size: none; }
-  table { --table-min: 62rem; }
-  thead button { white-space: nowrap; }
   .found :global(strong) { font-weight: 600; }
   @media (max-width: 44rem) {
     .filters { display: grid; grid-template-columns: 1fr 1fr; }
-    .grow, .wide { grid-column: 1 / -1; }
+    .grow { grid-column: 1 / -1; }
     .filters button { justify-self: start; }
   }
 </style>
 
 <script>
-  import { date, made, num, pct, rupees, share } from '../../lib/format';
-  import { summarise } from '../../lib/stats';
-  import { NONE, PERIOD, type Period, read, type Row, screen, write } from '../../scripts/screen';
+  import { crore, croreCell, date, month, num, rupees, share, times } from '../../lib/format';
+  import { median } from '../../lib/stats';
+  import { NONE, read, type Row, screen, sold, total, write } from '../../scripts/screen';
   import { compare, type Direction, onSort } from '../../scripts/sort-table';
 
   const PAGE = 100;
@@ -84,12 +79,15 @@ const heads: [label: string, key: string, type: 'text' | 'number'][] = [
   const body = table.tBodies[0]!;
   const found = $<HTMLElement>('[data-found]');
   const more = $<HTMLButtonElement>('[data-more]');
-  const words: Record<Period, string> = { '1y': 'after 1 year', '3y': 'after 3 years', '5y': 'after 5 years', '10y': 'after 10 years', now: 'since listing' };
+  const keys: Record<string, (r: Row) => string | number | undefined> = {
+    name: (r) => r[1], listed: (r) => r[3], issue: (r) => r[5], total, sold, times: (r) => r[8] ?? undefined,
+  };
 
   let rows: Row[] = [];
   let shown: Row[] = [];
   let limit = PAGE;
-  let sort: { key: number; direction: Direction } = { key: 6, direction: 'descending' };
+  const NEWEST: { key: string; direction: Direction } = { key: 'listed', direction: 'descending' };
+  let sort = NEWEST;
   const built = new Map<string, HTMLTableRowElement>();
 
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', cls = '') => {
@@ -97,15 +95,6 @@ const heads: [label: string, key: string, type: 'text' | 'number'][] = [
     e.textContent = text;
     if (cls) e.className = cls;
     return e;
-  };
-  const returnCell = (ret: number | null, index: number | null) => {
-    const td = el('td', pct(ret ?? undefined));
-    if (ret !== null && index !== null) {
-      const ahead = ret > index;
-      td.prepend(el('span', '', ahead ? 'mark' : 'mark behind'));
-      td.append(el('span', ahead ? ', ahead of the Nifty 500' : ', behind the Nifty 500', 'visually-hidden'));
-    }
-    return td;
   };
   const rowFor = (r: Row) => {
     let tr = built.get(r[0]);
@@ -115,9 +104,23 @@ const heads: [label: string, key: string, type: 'text' | 'number'][] = [
     th.scope = 'row';
     const a = el('a', r[1]);
     a.href = `/ipo/${r[0]}/`;
-    th.append(a, el('small', [r[2] && `Now ${r[2]}`, r[4] === 'sme' ? 'SME' : '', r[5] === 'BSE' ? 'BSE only' : ''].filter(Boolean).join(', ')));
-    tr.append(th, el('td', date(r[6])), el('td', rupees(r[7])), el('td', pct(r[8] ?? undefined)));
-    for (const at of Object.values(PERIOD)) tr.append(returnCell(r[at], r[at + 1] as number | null));
+    const listed = r[4] ? month(r[3]) : date(r[3]);
+    th.append(a);
+    if (r[2] === 'sme') th.append(el('small', 'SME'));
+    th.append(el('small', listed, 'narrow-only'));
+    const bar = el('span', '', 'split');
+    bar.ariaHidden = 'true';
+    for (const [part, cls] of [[r[6], ''], [r[7], 'sold']] as const) {
+      if (!part) continue;
+      const i = el('i', '', cls);
+      i.style.flexGrow = String(part);
+      bar.append(i);
+    }
+    const cell = el('span', '', 'with-bar');
+    cell.append(bar, share(sold(r)));
+    const td = el('td');
+    td.append(cell);
+    tr.append(th, el('td', listed, 'wide-only'), el('td', croreCell(total(r))), td, el('td', times(r[8] ?? undefined)), el('td', rupees(r[5])));
     built.set(r[0], tr);
     return tr;
   };
@@ -129,7 +132,8 @@ const heads: [label: string, key: string, type: 'text' | 'number'][] = [
     more.textContent = `Show ${Math.min(PAGE, shown.length - limit)} more`;
   };
   const order = () => {
-    shown.sort((a, b) => compare(a[sort.key] ?? undefined, b[sort.key] ?? undefined, sort.direction));
+    const key = keys[sort.key]!;
+    shown.sort((a, b) => compare(key(a), key(b), sort.direction));
     limit = PAGE;
     draw();
   };
@@ -137,13 +141,12 @@ const heads: [label: string, key: string, type: 'text' | 'number'][] = [
     const f = filters();
     shown = screen(rows, f);
     history.replaceState(null, '', location.pathname + write(f));
-    const at = PERIOD[f.over];
-    const s = summarise(shown.map((r) => [r[at] ?? undefined, (r[at + 1] as number | null) ?? undefined]));
-    const count = el('strong', shown.length === 1 ? '1 IPO.' : `${num(shown.length)} IPOs.`);
+    const raised = shown.reduce((t, r) => t + total(r), 0);
+    const sale = shown.reduce((t, r) => t + r[7], 0);
+    const count = el('strong', shown.length === 1 ? '1 IPO' : `${num(shown.length)} IPOs`);
     found.replaceChildren(count, shown.length === 0
-      ? ' Try a shorter name or a wider range of years.'
-      : s.n === 0 ? ` None has a return ${words[f.over]} yet.`
-      : ` ${words[f.over].replace(/^./, (c) => c.toUpperCase())}, the typical one had ${made(s.median)}${f.result === 'ahead' || f.result === 'behind' ? '' : ` and ${s.n < 10 ? `${s.beat} of ${s.n}` : share(s.beatPct)} had beaten the Nifty 500`}${s.n < shown.length ? ` (${num(s.n)} have a return for that)` : ''}.`);
+      ? '. Try a shorter name or fewer filters.'
+      : ` raised ${crore(raised)}. ${share((sale / raised) * 100)} went to selling shareholders.${shown.length > 2 ? ` The typical one was subscribed ${times(median(shown.flatMap((r) => r[8] ?? [])))}.` : ''}`);
     table.closest<HTMLElement>('[data-results]')!.hidden = shown.length === 0;
     order();
   };
@@ -168,6 +171,9 @@ const heads: [label: string, key: string, type: 'text' | 'number'][] = [
   form.addEventListener('reset', (ev) => {
     ev.preventDefault(); // a plain reset would bring back the filters from the page's address
     for (const [k, v] of Object.entries(NONE)) (form.elements.namedItem(k) as HTMLInputElement).value = v;
+    sort = NEWEST;
+    for (const th of table.tHead!.rows[0]!.cells) th.toggleAttribute('aria-sort', false);
+    table.tHead!.querySelector('[data-key=listed]')!.setAttribute('aria-sort', NEWEST.direction);
     update();
   });
   more.addEventListener('click', () => {
@@ -177,7 +183,7 @@ const heads: [label: string, key: string, type: 'text' | 'number'][] = [
     body.rows[next]?.querySelector('a')?.focus();
   });
   onSort(table, (th, direction) => {
-    sort = { key: Number(th.dataset.key), direction };
+    sort = { key: th.dataset.key!, direction };
     order();
     $('[data-sorted]').textContent = `Sorted by ${th.textContent!.trim()}, ${direction}`;
   });

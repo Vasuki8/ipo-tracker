@@ -1,0 +1,38 @@
+{
+ "about": "Corrections to SEBI's Bulletin that can't be worked out from the row itself. 'names' fixes capitals that were lost ('Icici') and one misspelling. 'hide' blanks a field we have reason to doubt; for a listing date the site then shows the month only.",
+ "names": {
+  "Ajc Jewel Manufacturers": "AJC Jewel Manufacturers",
+  "Arisinfra Solutions": "ArisInfra Solutions",
+  "Epw India": "EPW India",
+  "Fly-hi Maritime Travels": "Fly-Hi Maritime Travels",
+  "Gng Electronics": "GNG Electronics",
+  "H.M. Electro mech": "H.M. Electro Mech",
+  "Hdb Financial Services": "HDB Financial Services",
+  "Hrs Aluglaze": "HRS Aluglaze",
+  "Icici Prudential Asset Management Company": "ICICI Prudential Asset Management Company",
+  "Indo Smc": "Indo SMC",
+  "Krm Ayurveda": "KRM Ayurveda",
+  "Ksh International": "KSH International",
+  "Onemi Technology Solutions": "OnEMI Technology Solutions",
+  "Pro Fx Tech": "Pro FX Tech",
+  "Ssmd Agrotech India": "SSMD Agrotech India",
+  "Subam Ppapers": "Subam Papers",
+  "Techera Engineering (India)": "TechEra Engineering (India)",
+  "Toss The Coin": "Toss the Coin",
+  "Trualt Bioenergy": "TruAlt Bioenergy"
+ },
+ "hide": {
+  "indo-farm-equipment": {
+   "listed": "2 to 4 days before trading began"
+  },
+  "delta-autocorp": {
+   "listed": "2 to 4 days before trading began"
+  },
+  "quadrant-future-tek": {
+   "listed": "2 to 4 days before trading began"
+  },
+  "kabra-jewels": {
+   "listed": "2 to 4 days before trading began"
+  }
+ }
+}

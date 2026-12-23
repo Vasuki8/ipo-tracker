@@ -1,35 +1,26 @@
 ---
-import { ipos, mainboard, meta, openYear, years } from '../lib/data';
-import { dayMonth, num, pct, share } from '../lib/format';
-import { horizon, median } from '../lib/stats';
+import { isWhole, mainboard, monthsOf, sme, yearOf, years } from '../lib/data';
+import { croreCell, monthShort, num, share, times } from '../lib/format';
+import { summarise } from '../lib/stats';
 
-const rows = years.map((year) => {
-  const main = mainboard.filter((d) => d.year === year);
-  return {
-    year,
-    main: ipos.filter((d) => d.year === year && d.board === 'Mainboard').length,
-    sme: ipos.filter((d) => d.year === year && d.board === 'SME').length,
-    first: median(main.map((d) => d.gain!)),
-    spans: (['1y', '3y', '5y'] as const).map((h) => horizon(main, h)),
-  };
-}).reverse();
-const few = (n: number, beat: number) => (n < 10 ? `${beat} of ${n}` : share((beat / n) * 100));
+const rows = years.map((year) => ({
+  year,
+  part: isWhole(year) ? '' : `${monthShort(monthsOf(year)[0]!)} to ${monthShort(monthsOf(year).at(-1)!)} only`,
+  boards: [mainboard, sme].map((b) => summarise(b.filter((d) => yearOf(d) === year))),
+})).reverse();
 ---
 <div class="table-wrap" role="region" aria-labelledby="years-caption" tabindex="0">
-  <table style="--table-min:48rem">
-    <caption id="years-caption">Typical (median) returns from the issue price, mainboard IPOs on the NSE</caption>
+  <table style="--table-min:50rem">
+    <caption id="years-caption">Money is in ₹ crore. “Subscribed” is the typical (median) IPO.</caption>
     <thead>
-      <tr><th scope="col" rowspan="2">Listed in</th><th scope="colgroup" colspan="2">IPOs</th><th scope="col" rowspan="2">First day</th>
-        <th scope="colgroup" colspan="2">After 1 year</th><th scope="colgroup" colspan="2">After 3 years</th><th scope="colgroup" colspan="2">After 5 years</th></tr>
-      <tr><th scope="col">Mainboard</th><th scope="col">SME</th>
-        {[1, 3, 5].map(() => <><th scope="col">Median</th><th scope="col">Beat Nifty&nbsp;500</th></>)}</tr>
+      <tr><th scope="col" rowspan="2">Listed in</th><th scope="colgroup" colspan="4">Mainboard</th><th scope="colgroup" colspan="4">SME</th></tr>
+      <tr>{[0, 1].map(() => <><th scope="col">IPOs</th><th scope="col">Raised</th><th scope="col">To sellers</th><th scope="col">Subscribed</th></>)}</tr>
     </thead>
     <tbody>
       {rows.map((r) => (
         <tr>
-          <th scope="row"><a href={`/year/${r.year}/`}>{r.year}</a>{r.year === openYear && <small>to {dayMonth(meta.dataEnd)}</small>}</th>
-          <td>{num(r.main)}</td><td>{num(r.sme)}</td><td>{pct(r.first)}</td>
-          {r.spans.map((s) => s.n ? <><td class="pair-start">{pct(s.median)}</td><td>{few(s.n, s.beat)}</td></> : <><td class="quiet pair-start">–</td><td class="quiet">–</td></>)}
+          <th scope="row"><a href={`/year/${r.year}/`}>{r.year}</a>{r.part && <small>{r.part}</small>}</th>
+          {r.boards.map((s) => <><td class="pair-start">{num(s.n)}</td><td>{croreCell(s.raised)}</td><td>{share(s.sellers)}</td><td>{times(s.times)}</td></>)}
         </tr>
       ))}
     </tbody>
@@ -37,7 +28,7 @@ const few = (n: number, beat: number) => (n < 10 ? `${beat} of ${n}` : share((be
 </div>
 
 <style>
-  tbody th { min-inline-size: 4.5rem; font-size: 1.125rem; }
+  tbody th { min-inline-size: 7.5rem; font-size: 1.125rem; }
   thead tr:first-child th { border-block-end: 0; padding-block-end: 0; }
   thead th[scope='colgroup'] { text-align: center; }
   thead th[scope='colgroup']::after { content: ''; display: block; margin-inline-start: 0.75rem; border-block-end: 1px solid var(--line); padding-block-end: 0.25rem; }

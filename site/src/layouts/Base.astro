@@ -3,7 +3,7 @@ import '../styles/global.css';
 import Search from '../components/Search.astro';
 import { INDEXABLE, SITE_NAME } from '../config';
 import { meta } from '../lib/data';
-import { longDate } from '../lib/format';
+import { month } from '../lib/format';
 
 interface Props {
   title: string;
@@ -15,10 +15,10 @@ interface Props {
 const { title, description, thin = false, trail } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const nav = [
+  { name: 'Open and upcoming', href: '/upcoming/' },
   { name: 'All IPOs', href: '/screener/' },
+  { name: 'Who gets the money', href: '/who-gets-the-money/' },
   { name: 'By year', href: '/year/' },
-  { name: 'When to buy', href: '/when-to-buy/' },
-  { name: 'Methodology', href: '/methodology/' },
 ];
 const crumbs = trail && JSON.stringify({
   '@context': 'https://schema.org',
@@ -56,10 +56,8 @@ const speculate = JSON.stringify({
       <div class="wrap bar">
         <a class="brand" href="/">
           <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true">
-            <path d="M1 15.5h26" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 2.4" />
-            <circle cx="6" cy="9.5" r="3" fill="var(--ahead)" /><circle cx="14" cy="4.5" r="3" fill="var(--ahead)" />
-            <rect x="11.4" y="19" width="5.2" height="5.2" rx=".8" fill="var(--behind)" />
-            <rect x="19.4" y="20.6" width="5.2" height="5.2" rx=".8" fill="var(--behind)" />
+            <rect x="1" y="5" width="11" height="7" rx="1.5" fill="var(--company)" /><rect x="14" y="5" width="13" height="7" rx="1.5" fill="var(--sellers)" />
+            <rect x="1" y="16" width="18" height="7" rx="1.5" fill="var(--company)" /><rect x="21" y="16" width="6" height="7" rx="1.5" fill="var(--sellers)" />
           </svg>
           {SITE_NAME}
         </a>
@@ -86,10 +84,10 @@ const speculate = JSON.stringify({
     <footer>
       <div class="wrap stack">
         <p>
-          Prices to {longDate(meta.dataEnd)}, from the files NSE and BSE publish. Returns leave out dividends.{' '}
-          <a href="/methodology/">How we work these out</a>.
+          Source: Securities and Exchange Board of India (SEBI), <a href={meta.editions.at(-1)!.url}>SEBI Bulletin</a>.
+          Covers IPOs listed from {month(meta.first)} to {month(meta.last)}. <a href="/methodology/">Sources, gaps and corrections</a>.
         </p>
-        <p>This is a record of what happened, not advice on what to buy. {SITE_NAME} isn’t connected to NSE, BSE or SEBI.</p>
+        <p>This is a record of what was sold and to whom, not advice on what to buy. {SITE_NAME} isn’t connected to SEBI, NSE or BSE.</p>
       </div>
     </footer>
   </body>

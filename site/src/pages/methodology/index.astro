@@ -1,62 +1,60 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { ipos, mainboard, meta, openYear, sme } from '../../lib/data';
-import { longDate, num } from '../../lib/format';
+import { ipos, meta } from '../../lib/data';
+import { list, month, num, plural } from '../../lib/format';
+import { claim } from '../../lib/stats';
 
-const count = (f: (d: (typeof ipos)[number]) => boolean) => num(ipos.filter(f).length);
-const all = [...mainboard, ...sme];
-const stopped = all.filter((d) => d.lastTrade).length;
-const ended = all.filter((d) => d.events?.some((e) => e[1] === 'ends')).length;
-const adjusted = all.filter((d) => d.events?.some((e) => e[1] === 'adjust')).length;
+const count = (f: (d: (typeof ipos)[number]) => boolean) => ipos.filter(f).length;
+const span = `${month(meta.first)} to ${month(meta.last)}`;
+const doubt = ipos.filter((d) => d.listedDoubt);
+const noSplit = count((d) => d.qib === undefined);
+const noShares = count((d) => d.shares === undefined);
+const noTimes = count((d) => d.times === undefined);
+const added = count((d) => d.anchorsAdded === true);
+const addedIn = [...new Set(ipos.filter((d) => d.anchorsAdded).map((d) => d.listed.slice(0, 7)))].sort();
+claim(noTimes === 1, 'one IPO has no subscription figure');
 ---
-<Base title="How we work out Indian IPO returns" description="What counts as an IPO, where issue prices come from, how splits, demergers and dead companies are handled, and what is missing."
-  trail={[{ name: 'Home', href: '/' }, { name: 'Methodology', href: '/methodology/' }]}>
+<Base title="Where our Indian IPO data comes from, and what’s missing" description="Every figure comes from SEBI. What counts as an IPO, which figures we left out because they don’t add up, and what we can’t show."
+  trail={[{ name: 'Home', href: '/' }, { name: 'Sources and gaps', href: '/methodology/' }]}>
   <article class="wrap page">
-    <h1>How we work these out</h1>
-    <p class="lede">Every number on this site comes from files the exchanges publish. These are the choices we made, and the gaps we know about.</p>
+    <h1>Sources, gaps and corrections</h1>
+    <p class="lede">Every figure here comes from the Securities and Exchange Board of India (SEBI), the market regulator. We copy its tables, work out the percentages, and leave out figures that contradict themselves.</p>
 
-    <h2>What counts as an IPO</h2>
-    <p>A company selling shares to the public and listing them for the first time, on the main boards of NSE and BSE or on their SME platforms. Demergers, companies moving from another exchange, follow-on offers, REITs and InvITs are left out.</p>
-    <p>If BSE published a listing notice, it decides whether a listing was an IPO and at what price. SME companies listed only on NSE have no BSE notice, so for those {count((d) => d.board === 'SME' && d.exchange === 'NSE')} we rely on NSE’s own price files.</p>
+    <h2>Where it comes from</h2>
+    <p>Listed IPOs come from the table of public issues in SEBI’s monthly Bulletin. SEBI allows the Bulletin’s contents to be reproduced if it is credited. Each IPO’s page links to the edition its figures come from.</p>
+    <p>Open and upcoming IPOs come from the prospectuses on SEBI’s website. We read the opening and closing dates, the lead managers and the amounts from each prospectus or its official summary.</p>
 
-    <div class="table-wrap" role="region" aria-labelledby="count-caption" tabindex="0">
-      <table>
-        <caption id="count-caption">What’s here, {meta.firstYear} to {meta.lastYear}, by listing date</caption>
-        <thead><tr><th scope="col">Where it listed</th><th scope="col">Mainboard</th><th scope="col">SME</th><th scope="col">Returns</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">NSE, or NSE and BSE</th><td>{count((d) => d.board === 'Mainboard' && d.exchange !== 'BSE')}</td><td>{count((d) => d.board === 'SME' && d.exchange !== 'BSE')}</td><td>Yes</td></tr>
-          <tr><th scope="row">BSE only</th><td>{count((d) => d.board === 'Mainboard' && d.exchange === 'BSE')}</td><td>{count((d) => d.board === 'SME' && d.exchange === 'BSE')}</td><td>Not yet</td></tr>
-        </tbody>
-      </table>
-    </div>
+    <h2>What’s here</h2>
+    <p>{num(ipos.length)} IPOs that listed from {span}: {num(count((d) => d.board === 'Mainboard'))} on the mainboard and {num(count((d) => d.board === 'SME'))} on the SME platforms of NSE and BSE. Rights issues, follow-on offers, REITs and InvITs are left out.</p>
 
-    <h2>Returns</h2>
-    <p>We start from the issue price, as if you had been allotted shares. Some IPOs gave small investors or employees a discount. We use the full price. The return after a year is the closing price 365 days after listing, or the last close before that if the market was shut.</p>
-    <p>Splits and bonus issues are counted, so a share that became ten is followed as ten. Dividends are not, on either side of the comparison. That makes long-term returns look lower than they were, most of all for companies that pay a lot out.</p>
-    <p>“Typical” means the median: half the IPOs did better and half did worse. An average would be pulled up by a few very large winners.</p>
+    <h2>What the words mean</h2>
+    <dl>
+      <div><dt>To the company</dt><dd>Money raised by issuing new shares, before the costs of the IPO.</dd></div>
+      <div><dt>To selling shareholders</dt><dd>Money raised by the “offer for sale”, where existing owners sell shares they already hold.</dd></div>
+      <div><dt>Subscribed</dt><dd>How many shares investors bid for, for every share on offer. 10× means ten bids for each share. Below 1× means bids didn’t cover the offer.</dd></div>
+      <div><dt>Typical</dt><dd>The median: half the IPOs are above it and half below. An average would be pulled up by a few very large ones.</dd></div>
+    </dl>
 
-    <h2>The Nifty 500 comparison</h2>
-    <p>We compare each IPO with the Nifty 500 price index over exactly the same days, starting from the last close before the shares listed. The index covers 500 of India’s largest listed companies. We don’t adjust for size or industry, so a small company is being compared with much larger ones.</p>
-
-    <h2>Companies that stopped trading</h2>
-    <p>They stay in every average at their last price. Leaving them out is the usual way IPO records end up looking better than they were. {num(stopped)} companies here no longer trade on the NSE. Some failed, some merged or were bought out, and we don’t yet record which.</p>
-    <p>“Since listing” ends on the last trading day for these, for the shares and the index alike. Returns after a fixed number of years compare the last price with the index over the whole period, as if the money had been left as cash.</p>
-    <p>For {num(ended)} of them, the old shares were cancelled or cut in an insolvency or capital reduction and new ones were listed later under the same name. We stop at the last price before that.</p>
-
-    <h2>Demergers and rights issues</h2>
-    <p>When a company splits off a business, its share price drops and holders get shares in the new company. For the {num(adjusted)} companies where a demerger or a deep-discount rights issue moved the price by more than about a quarter, we add that day’s fall back. Smaller cases are not adjusted, so those returns are slightly too low.</p>
+    <h2>Figures we left out or changed</h2>
+    <p>SEBI’s table has mistakes in it. We check that the parts of each row agree with one another, and where they don’t we show nothing.</p>
+    <ul>
+      <li><strong>How the offer was divided:</strong> missing for {plural(noSplit, 'IPO')}, where the numbers for institutions, high-value bidders and retail investors don’t add up to the offer.</li>
+      <li><strong>Anchor investors:</strong> for {num(added)} IPOs listed in {list(addedIn.map(month))}, SEBI’s table leaves out the shares given to anchor investors. We worked out the missing part and added it to the institutions. Those pages say so.</li>
+      <li><strong>Number of shares:</strong> missing for {plural(noShares, 'IPO')}, where it doesn’t match the price and the amount raised.</li>
+      <li><strong>Times subscribed:</strong> blank in SEBI’s table for one IPO.</li>
+      <li><strong>Listing dates:</strong> {list(doubt.map((d) => d.name))} show only the month, because SEBI’s date is a few days before trading began.</li>
+    </ul>
+    <p>We haven’t been able to check SEBI’s subscription figures against a second source.</p>
 
     <h2>What’s missing</h2>
     <ul>
-      <li>IPOs listed after {longDate(meta.dataEnd)}.{openYear && ` So ${openYear} is incomplete, and its IPOs have pages but don’t count in any one-year figure yet.`}</li>
-      <li>Returns for IPOs listed only on BSE.</li>
-      <li>Issue size, subscription figures and lead managers. No free source covers them for every year.</li>
-      <li>A second source for the issue prices of SME IPOs listed only on NSE.</li>
+      <li>IPOs listed before {month(meta.first)}. SEBI’s older Bulletins have them, and we haven’t added those yet.</li>
+      <li>IPOs listed after {month(meta.last)}. SEBI’s figures come out about one to two months after a listing.</li>
+      <li>Share prices and returns after listing. The exchanges own that data and charge for the right to publish it.</li>
+      <li>Price bands, lot sizes and live subscription for open IPOs.</li>
+      <li>Upcoming SME IPOs. Their prospectuses go to the exchanges, not to the SEBI list we read.</li>
       <li>Grey-market premium. It isn’t regulated, can’t be checked, and we won’t publish it.</li>
     </ul>
-
-    <h2>Sources</h2>
-    <p>NSE’s daily price files, corporate actions, index closes and company announcements, and BSE’s daily price files and listing notices. IPO pages link to the notice for that company. Since March 2026 a few notices are scanned pages. We read those with text recognition and check them against BSE’s price files. Prices run to {longDate(meta.dataEnd)}.</p>
   </article>
 </Base>
 
@@ -66,5 +64,9 @@ const adjusted = all.filter((d) => d.events?.some((e) => e[1] === 'adjust')).len
   .page > * + h2 { margin-block-start: 2.5rem; font-size: 1.625rem; }
   ul { list-style: disc; padding-inline-start: 1.25rem; max-inline-size: 62ch; }
   li + li { margin-block-start: 0.375rem; }
-  .table-wrap { max-inline-size: 40rem; margin-block: 1.5rem; }
+  strong { font-weight: 600; }
+  dl { max-inline-size: 46rem; }
+  dl div { display: grid; grid-template-columns: 13rem 1fr; gap: 0.25rem 1.5rem; padding-block: 0.625rem; border-block-end: 1px solid var(--line); }
+  dt { font-weight: 560; }
+  @media (max-width: 44rem) { dl div { grid-template-columns: 1fr; } }
 </style>

@@ -1,89 +1,51 @@
 ---
 import Base from '../../layouts/Base.astro';
-import ClassStrip from '../../components/ClassStrip.astro';
 import IpoTable from '../../components/IpoTable.astro';
-import { ipos, meta, openYear, years } from '../../lib/data';
-import { longDate, made, num, pct, plural, share } from '../../lib/format';
-import { horizon, median } from '../../lib/stats';
+import { ipos, isWhole, monthsOf, yearOf, years } from '../../lib/data';
+import { crore, month, num, plural, share, times } from '../../lib/format';
+import { summarise } from '../../lib/stats';
 
 export const getStaticPaths = () => years.map((year) => ({ params: { year: String(year) }, props: { year } }));
 const { year } = Astro.props;
 
-const all = ipos.filter((d) => d.year === year);
-const main = all.filter((d) => d.board === 'Mainboard');
-const mainNse = main.filter((d) => d.rNow !== undefined);
-const mainBse = main.filter((d) => d.rNow === undefined);
-const smeNse = all.filter((d) => d.board === 'SME' && d.rNow !== undefined);
-const smeBse = all.filter((d) => d.board === 'SME' && d.rNow === undefined);
-const one = horizon(mainNse, '1y');
-// The newest IPOs have no one-year return, so their page shows the months they do have.
-const recent = one.n === 0;
-const open = year === openYear;
-const periods = recent ? ['30d', '90d', '180d'] as const : ['1y', '3y', '5y', '10y'] as const;
-const tablePeriods = recent ? [...periods] : undefined;
-const spans = [...periods].map((h) => ({ h, ...horizon(mainNse, h) })).filter((s) => s.n);
-const words = { '30d': 'After 1 month', '90d': 'After 3 months', '180d': 'After 6 months', '1y': 'After 1 year', '3y': 'After 3 years', '5y': 'After 5 years', '10y': 'After 10 years' };
-const few = (n: number, of: number) => (of < 10 ? `${n} of ${of}` : share((n / of) * 100));
-const firstDay = median(mainNse.map((d) => d.gain!));
-const dayOne = `The typical mainboard IPO ${made(firstDay)} on its first day.`;
-const described = recent
-  ? dayOne
-  : `The typical mainboard IPO had returned ${pct(one.median)} after a year; ${few(one.beat, one.n)} beat the Nifty 500.`;
+const all = ipos.filter((d) => yearOf(d) === year).reverse();
+const boards = (['Mainboard', 'SME'] as const).map((name) => {
+  const l = all.filter((d) => d.board === name);
+  return { name, ipos: l, none: l.filter((d) => d.ofs === 0).length, short: l.filter((d) => d.times! < 1).length, ...summarise(l) };
+});
+const [main, sme] = [boards[0]!, boards[1]!];
+const span = [monthsOf(year)[0]!, monthsOf(year).at(-1)!] as const;
+const part = isWhole(year) ? '' : `${month(span[0]).split(' ')[0]} to ${month(span[1])}`;
+const top = [...main.ipos].sort((a, b) => b.total - a.total)[0]!;
 const [before, after] = [years.includes(year - 1), years.includes(year + 1)];
 ---
-<Base title={`IPOs of ${year}${open ? ' so far' : ''}: list, issue prices and returns`}
-  description={`All ${num(all.length)} Indian IPOs that listed in ${year}${open ? ` up to ${longDate(meta.dataEnd)}` : ''}. ${described}`}
+<Base title={`IPOs of ${year}${part && ` (${part})`}: list, sizes and subscription`}
+  description={`All ${num(all.length)} Indian IPOs that listed ${part ? `from ${part}` : `in ${year}`}: ${num(main.n)} mainboard and ${num(sme.n)} SME. Mainboard IPOs raised ${crore(main.raised)}, and ${share(main.sellers)} went to selling shareholders.`}
   trail={[{ name: 'Home', href: '/' }, { name: 'By year', href: '/year/' }, { name: String(year), href: `/year/${year}/` }]}>
   <section class="wrap page stack">
-    <h1>IPOs of {year}{open && ' so far'}</h1>
+    <h1>IPOs of {year}</h1>
     <p class="lede">
-      {plural(main.length, 'mainboard IPO')}{all.length > main.length && ` and ${plural(all.length - main.length, 'SME IPO')}`} listed{open && ` up to ${longDate(meta.dataEnd)}`}.{' '}
-      {recent
-        ? `None has been listed for a year yet, so these returns cover months. ${dayOne}`
-        : `After a year the typical mainboard IPO had ${made(one.median)} on its issue price, while the Nifty 500 ${made(one.medianIndex)} over the same days.`}
-      {!recent && one.n < mainNse.length && ` That covers the ${num(one.n)} of ${num(mainNse.length)} that have been listed for a year.`}
+      {part && `We have ${part} only. `}{plural(main.n, 'mainboard IPO')} raised {crore(main.raised)}, and {share(main.sellers)} of it went to shareholders who were selling.
+      The largest was <a href={`/ipo/${top.slug}/`}>{top.name}</a>, at {crore(top.total)}.{' '}
+      {plural(sme.n, 'SME IPO')} raised {crore(sme.raised)}.
     </p>
-
     <div class="table-wrap" role="region" aria-labelledby="sum-caption" tabindex="0">
       <table class="sum">
-        <caption id="sum-caption">Mainboard IPOs on the NSE. First-day median: {pct(firstDay)}</caption>
-        <thead><tr><th scope="col">Held for</th><th scope="col">Median return</th><th scope="col">Nifty 500</th><th scope="col">Beat the Nifty 500</th><th scope="col">Below issue price</th><th scope="col">IPOs</th></tr></thead>
-        <tbody>
-          {spans.map((s) => (
-            <tr><th scope="row">{words[s.h]}</th><td>{pct(s.median)}</td><td>{pct(s.medianIndex)}</td><td>{few(s.beat, s.n)}</td><td>{few(s.below, s.n)}</td><td>{s.n}</td></tr>
-          ))}
-        </tbody>
+        <caption id="sum-caption">“Typical” is the median: half were above it and half below.</caption>
+        <thead><tr><th scope="col">Board</th><th scope="col">IPOs</th><th scope="col">Raised</th><th scope="col">To sellers</th><th scope="col">Typical size</th><th scope="col">Typical subscription</th><th scope="col">With no sale</th></tr></thead>
+        <tbody>{boards.map((b) => (
+          <tr><th scope="row">{b.name}</th><td>{num(b.n)}</td><td>{crore(b.raised)}</td><td>{share(b.sellers)}</td><td>{crore(b.size)}</td><td>{times(b.times)}</td><td>{num(b.none)}</td></tr>
+        ))}</tbody>
       </table>
     </div>
   </section>
 
-  <section class="wrap page stack">
-    <h2>{recent ? 'Every mainboard IPO since it listed' : 'Every mainboard IPO after one year'}</h2>
-    <div class="key"><span><span class="mark"></span>Beat the Nifty 500</span><span><span class="mark behind"></span>Fell behind it</span></div>
-    <ClassStrip ipos={mainNse} period={recent ? 'Now' : '1y'} label={recent
-      ? `Returns of ${mainNse.length} mainboard IPOs of ${year} from the issue price to ${longDate(meta.dataEnd)}. The table below has the numbers.`
-      : `One-year returns of ${one.n} mainboard IPOs of ${year}. The table below has the numbers.`} />
-  </section>
-
-  <section class="wrap page stack">
-    <h2>Mainboard</h2>
-    <IpoTable id="mainboard" ipos={mainNse} periods={tablePeriods} caption={`${plural(mainNse.length, 'IPO')}. Returns are from the issue price.`} />
-    {mainBse.length > 0 && <IpoTable id="mainboard-bse" ipos={mainBse} caption={`${plural(mainBse.length, 'IPO')} listed only on BSE. We don’t have returns for these yet.`} />}
-  </section>
-
-  {smeNse.length > 0 && (
-    <section class="wrap page stack deferred">
-      <h2>SME, on NSE Emerge</h2>
-      <p class="quiet">SME shares trade in large lots and often thinly, so a listed price isn’t always one you could have sold at.</p>
-      <IpoTable id="sme-nse" ipos={smeNse} periods={tablePeriods} caption={`${plural(smeNse.length, 'IPO')}. Returns are from the issue price.`} />
+  {boards.map((b) => (
+    <section class:list={['wrap page stack', b.name === 'SME' && 'deferred']}>
+      <h2>{b.name}</h2>
+      <IpoTable id={b.name.toLowerCase()} ipos={b.ipos} caption={`${plural(b.n, 'IPO')}, newest first`} />
     </section>
-  )}
-  {smeBse.length > 0 && (
-    <section class="wrap page stack deferred">
-      <h2>SME, on BSE</h2>
-      <IpoTable id="sme-bse" ipos={smeBse} caption={`${plural(smeBse.length, 'IPO')}. We don’t have returns for these yet.`} />
-    </section>
-  )}
+  ))}
 
   <nav class="wrap pager" aria-label="Other years">
     {before ? <a href={`/year/${year - 1}/`}>IPOs of {year - 1}</a> : <span></span>}
@@ -93,9 +55,7 @@ const [before, after] = [years.includes(year - 1), years.includes(year + 1)];
 
 <style>
   .page { padding-block: 1.5rem 2rem; }
-  .sum { max-inline-size: 46rem; --table-min: 36rem; }
-  .sum tbody th { min-inline-size: 8rem; }
-  .stack :global(.table-wrap + .table-wrap) { margin-block-start: 2.5rem; }
+  .sum { max-inline-size: 56rem; --table-min: 44rem; }
   .deferred { content-visibility: auto; contain-intrinsic-size: auto none auto 90rem; }
   .pager { display: flex; justify-content: space-between; gap: 1rem; padding-block: 1.5rem; }
   .pager a { display: inline-flex; align-items: center; min-block-size: 2.75rem; }

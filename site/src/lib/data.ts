@@ -1,18 +1,27 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Ipo, Meta, Path } from './types';
+import type { Ipo, Meta, Offers } from './types';
 
-// Written by `python -m pipeline.export_site`; not in the repo.
-const read = <T>(name: string): T => JSON.parse(readFileSync(join(process.cwd(), 'data', `${name}.json`), 'utf8'));
+const read = <T>(name: string, step: string): T => {
+  const path = join(process.cwd(), 'sebi', `${name}.json`);
+  if (!existsSync(path)) throw new Error(`${path} is missing. From the repository's top folder, run: python -m pipeline.${step} fetch, then build.`);
+  return JSON.parse(readFileSync(path, 'utf8'));
+};
 
-export const ipos = read<Ipo[]>('ipos');
-export const paths = read<Record<string, Path>>('paths');
-export const meta = read<Meta>('meta');
+// Written by `python -m pipeline.sebi_bulletin build`, from SEBI's Bulletin only.
+export const ipos = read<Ipo[]>('ipos', 'sebi_bulletin');
+export const meta = read<Meta>('meta', 'sebi_bulletin');
+// Written by `python -m pipeline.sebi_offers build`, from the prospectuses on SEBI's site. Not in git.
+export const { checked, offers } = read<Offers>('offers', 'sebi_offers');
+/** Offers SEBI's Bulletin doesn't have yet */
+export const pending = offers.filter((o) => !ipos.some((d) => d.slug === o.slug));
 
-/** The last listing year, if prices stop before it ended: more companies will still list in it. */
-export const openYear = meta.dataEnd < `${meta.lastYear}-12-31` ? meta.lastYear : undefined;
+export const mainboard = ipos.filter((d) => d.board === 'Mainboard');
+export const sme = ipos.filter((d) => d.board === 'SME');
+export const months = meta.editions.map((e) => e.month);
+export const yearOf = (d: Ipo): number => Number(d.listed.slice(0, 4));
+export const years = [...new Set(ipos.map(yearOf))].sort((a, b) => a - b);
 
-export const years = [...new Set(ipos.map((d) => d.year))].sort((a, b) => a - b);
-/** The IPOs behind every headline number: main board, listed on NSE, returns known. */
-export const mainboard = ipos.filter((d) => d.board === 'Mainboard' && d.rNow !== undefined);
-export const sme = ipos.filter((d) => d.board === 'SME' && d.rNow !== undefined);
+/** The months we have for a year, e.g. ['2024-11', '2024-12']. */
+export const monthsOf = (year: number): string[] => months.filter((m) => m.startsWith(String(year)));
+export const isWhole = (year: number): boolean => monthsOf(year).length === 12;

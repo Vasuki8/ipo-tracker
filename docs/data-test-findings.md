@@ -244,9 +244,17 @@ Checks:
 | Anchor investors | BSE anchor notices (89 of 90 mainboard in 2024; 26 of 67 IPOs in 2010) | NSE-only SME IPOs; most letters are scans needing OCR to list the investors (58% in 2024, 23 of 26 in 2010) |
 | Lead managers | Some anchor letters (25 of 115 in 2024); lead managers' track records | **Mostly open.** Most letters say only "in consultation with the Book Running Lead Managers" |
 | Lot size | BSE listing notice (BSE SME only: it's the trading lot, which equals the IPO lot); SEBI prospectus (new mainboard IPOs) | Mainboard history (the notice's market lot is 1) and NSE-only SME history |
-| Issue size, overall subscription | Lead managers' track records | Coverage depends on how many bank sites we parse; SME largely open |
-| Subscription by investor category | Basis-of-allotment PDFs only | **Open.** No listable free source found |
+| Issue size, overall subscription | SEBI's monthly Bulletin (found later, see below) | The 25 newest editions cover October 2024 onwards; older ones have to be added by hand |
+| Shares for each investor category | SEBI's monthly Bulletin (found later, see below) | Shares set aside for each group, not how many times each group subscribed. That is only in basis-of-allotment PDFs, with no listable source |
 | Financials after listing | Lead managers' track records (3 years) | Same coverage limits as above |
+
+### Found later: SEBI's monthly Bulletin
+SEBI's Bulletin has a table of every public issue, mainboard and SME, with listing date, issue price, amounts to the company and to sellers, times subscribed, and shares for each kind of investor. It may be reproduced with credit to SEBI, so it's what the website uses.
+
+- **Coverage:** 754 IPOs listed from October 2024 to November 2026. It has every IPO in our own list for those months and no others, with the same issue prices.
+- **Listing dates:** 4 of 754 are a few days early. The site shows only the month for those.
+- **Mistakes in the table:** 74 rows had something to look at. Figures that contradict the rest of the row are left blank.
+- **Not checked:** times subscribed, because we have no second source.
 
 ### Problems seen
 - **Hand-made documents:** Kotak's Hyundai record cites "minutes dated November 2, 2023" for an issue that closed in October 2024. Every field from these PDFs needs cross-checking against data we already hold (issue price, listing date).
