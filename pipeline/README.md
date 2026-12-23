@@ -81,15 +81,20 @@ python -m pipeline.export_site
 
 ## Backup
 
-Downloaded data is not in git. `records` holds what takes days to collect (BSE's notices) plus corporate actions, results and the site's data; `prices` holds the exchanges' daily price files.
+Downloaded data is not in git. `records` holds what takes days to collect (BSE's notices) plus corporate actions, company names, results and the site's data. `nse-prices`, `bse-prices` and `nse-index` hold the exchanges' daily files, which take an hour or two to download again.
 
 ```bash
 python -m pipeline.backup make records ~/ipo-tracker-records.tar
 ```
 
 ```bash
-# Put a backup back into a fresh clone. Never replaces a file that is already there.
+# Put a backup into a fresh clone, one file at a time in any order. Never replaces a file that is already there.
 python -m pipeline.backup restore ~/ipo-tracker-records.tar
 ```
 
-Left out, so a restore can't bring them back: the web page around each notice (its text and links are kept), the notice PDFs and anchor letters (their text is kept, except letters that are scans), and NSE's announcement files, which `names` reads.
+Left out, so a restore can't bring them back:
+- the web page around each notice (its text and links are kept)
+- the notice PDFs and the anchor letters. The names of lead managers come from those letters, so rebuilding a year from a backup needs them downloaded again; the finished names are in the results
+- NSE's announcement files. Company names are kept for the years so far; `names` stops with a message if it has to read a restored archive
+
+Tested on 23 Dec 2026: 2012, 2024 and 2026 rebuilt from the four backups alone matched a rebuild from the original downloads, apart from the lead managers.

@@ -40,9 +40,11 @@ def _year(year: int) -> pd.DataFrame:
     for f in files:
         day = dt.datetime.strptime(f.stem, "PR%Y%m%d").date()
         with zipfile.ZipFile(f) as zf:
-            for member in zf.namelist():
-                if not re.match(r"an\d+\.txt$", member.rsplit("/", 1)[-1], re.I):
-                    continue
+            members = [m for m in zf.namelist() if re.match(r"an\d+\.txt$", m.rsplit("/", 1)[-1], re.I)]
+            if not members:
+                raise SystemExit(f"{f} has no announcements: it came from a backup, which leaves them out. "
+                                 f"Delete {f.parent} and download {year} again with pipeline.nse_pr.")
+            for member in members:
                 for line in zf.read(member).decode("latin-1").splitlines():
                     if hit := parse_line(line):
                         seen.setdefault(hit, [day, day])[1] = day

@@ -1,9 +1,11 @@
 """Copy the downloaded data to small files that can be kept elsewhere, and put them back.
 
-Two backups:
-  records  BSE's notices, NSE's corporate actions, the IPO lists and returns, the site's data.
-           The notices take days to download; the rest is small.
-  prices   NSE's and BSE's daily price files and NSE's index files. An hour or two to download again.
+Four backups:
+  records     BSE's notices, NSE's corporate actions, company names, the IPO lists and returns, the
+              site's data. The notices take days to download; the rest is small.
+  nse-prices  NSE's daily price files.
+  bse-prices  BSE's daily price files.
+  nse-index   NSE's index and SME price files. These three take an hour or two to download again.
 
 Left out: the web page saved around each notice (its text and links are kept), BSE's notices as
 PDFs and anchor letters (their text is kept), NSE's announcement files, and caches.
@@ -16,6 +18,8 @@ Usage:
   python -m pipeline.backup make records /somewhere/records.tar
   python -m pipeline.backup check /somewhere/records.tar      # reads it all back and compares
   python -m pipeline.backup restore /somewhere/records.tar    # never replaces a file that exists
+
+records and nse-index each hold part of NSE's PR archives, so restoring adds what an existing .zip lacks.
 """
 from __future__ import annotations
 
@@ -35,13 +39,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 WORKERS = 3  # leaves a core for a download running at the same time
 
-# source -> (folder, which files of a .zip to keep)
+# source -> (folder, files, which files of a .zip to keep)
 SOURCES = {
-    "records": {"bse_notices": ("data/raw/bse_notices", None), "nse_corporate_actions": ("data/raw/nse_pr", r"bc\d"),
-                "nse_lists": ("data/raw/nse_lists", None), "results": ("data/work", None),
-                "site_data": ("site/data", None)},
-    "prices": {"nse_prices": ("data/raw/nse_bhavcopy", None), "bse_prices": ("data/raw/bse_bhavcopy", None),
-               "nse_index": ("data/raw/nse_pr", r"pd\d")},
+    "records": {"bse_notices": ("data/raw/bse_notices", "*", None),
+                "nse_corporate_actions": ("data/raw/nse_pr", "*", r"bc\d"),
+                "nse_lists": ("data/raw/nse_lists", "*", None), "results": ("data/work", "*", None),
+                "company_names": ("data/work/cache", "company_names_*.csv", None),
+                "site_data": ("site/data", "*", None)},
+    "nse-prices": {"nse_prices": ("data/raw/nse_bhavcopy", "*", None)},
+    "bse-prices": {"bse_prices": ("data/raw/bse_bhavcopy", "*", None)},
+    "nse-index": {"nse_index": ("data/raw/nse_pr", "*", r"pd\d")},
 }
 SKIPPED_DIRS = {"cache", "__pycache__"}
 
@@ -71,9 +78,9 @@ def contents(path: Path, root: Path, keep: str | None) -> list[tuple[str, bytes]
 def plan(kind: str, root: Path) -> dict[str, tuple[list[Path], str | None]]:
     """The backup's parts: one per source and year folder."""
     parts: dict[str, tuple[list[Path], str | None]] = {}
-    for source, (folder, keep) in SOURCES[kind].items():
+    for source, (folder, files, keep) in SOURCES[kind].items():
         base = root / folder
-        for path in sorted(p for p in base.rglob("*") if p.is_file() and p.suffix != ".tmp"):
+        for path in sorted(p for p in base.rglob(files) if p.is_file() and p.suffix != ".tmp"):
             below = path.relative_to(base).parts
             if SKIPPED_DIRS & set(below):
                 continue
@@ -136,6 +143,31 @@ def check(backup: Path) -> int:
     return count
 
 
+def write_zip(target: Path, members: dict[str, bytes]) -> bool:
+    """Save the members the .zip at this path does not have yet. False if it has them all."""
+    old = {}
+    if target.exists():
+        with zipfile.ZipFile(target) as zf:
+            old = {m: zf.read(m) for m in zf.namelist()}
+        if members.keys() <= old.keys():
+            return False
+    tmp = target.with_name(target.name + ".tmp")
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zf:
+        for member, content in {**members, **old}.items():
+            zf.writestr(member, content)
+    tmp.rename(target)
+    return True
+
+
+def write_file(target: Path, data: bytes) -> bool:
+    if target.exists():
+        return False
+    tmp = target.with_name(target.name + ".tmp")
+    tmp.write_bytes(data)
+    tmp.rename(target)
+    return True
+
+
 def restore(backup: Path, root: Path = ROOT) -> None:
     written = kept = 0
     for _, files in _read(backup):
@@ -150,19 +182,9 @@ def restore(backup: Path, root: Path = ROOT) -> None:
             target = root / name
             if not target.resolve().is_relative_to(root.resolve()):
                 raise SystemExit(f"{backup}: {name} is outside the project")
-            if target.exists():
-                kept += 1
-                continue
             target.parent.mkdir(parents=True, exist_ok=True)
-            tmp = target.with_name(target.name + ".tmp")
-            if isinstance(data, dict):
-                with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zf:
-                    for member, content in data.items():
-                        zf.writestr(member, content)
-            else:
-                tmp.write_bytes(data)
-            tmp.rename(target)
-            written += 1
+            saved = write_zip(target, data) if isinstance(data, dict) else write_file(target, data)
+            written, kept = written + saved, kept + (not saved)
     print(f"{written} files restored, {kept} already there and left alone")
 
 
