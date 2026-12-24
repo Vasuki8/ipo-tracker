@@ -40,7 +40,7 @@ PROSPECTUSES=yes npm run dev
 - **Leave `PROSPECTUSES` unset until SEBI agrees.** With it, the site also has the open and upcoming page and a page for each IPO that hasn't listed yet.
 - SEBI's website policy asks for permission by email before its material is reproduced. The Bulletin itself only asks for credit, which every page gives.
 - Only the private preview updates by itself, once a day, and only its open and upcoming IPOs (`pipeline/update_preview.sh`). The live site will need its own daily job. Listed IPOs need `sebi_bulletin` run once a month.
-- The name "IPO Tracker" is a placeholder in `src/config.ts`.
+- The name, IPO Facts, is set in `src/config.ts`. Check that the domain and the trademark are free before launch.
 
 ## Where things are
 

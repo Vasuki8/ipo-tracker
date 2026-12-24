@@ -1,4 +1,4 @@
-# IPO tracker: product plan
+# IPO Facts: product plan
 
 Decisions from the first brainstorm (Dec 2026). Change this file when a decision changes.
 

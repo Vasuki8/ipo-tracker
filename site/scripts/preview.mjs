@@ -69,7 +69,7 @@ writeFileSync(join(out, 'index.html'), `<!DOCTYPE html>
 <html lang="en-IN"${cid}>
 <head>
 <meta charset="utf-8">
-<title>IPO Tracker preview</title>
+<title>${/property="og:site_name" content="([^"]+)"/.exec(home)[1]} preview</title>
 <meta name="claude:search" content="Private preview of a website about Indian IPOs. It shows how much of each IPO's money went to the company and how much to shareholders who were selling, with open and upcoming IPOs, a page per IPO, a filterable list and a page per year. White page, blue and orange bars, tables and a monthly chart.">
 <meta name="viewport" content="width=device-width">
 <meta name="color-scheme" content="light dark">

@@ -1,5 +1,5 @@
-/** The name is a placeholder until one is chosen. Change it here only. */
-export const SITE_NAME = 'IPO Tracker';
+/** Shown on every page. scripts/preview.mjs takes it from the built pages. */
+export const SITE_NAME = 'IPO Facts';
 export const INDEXABLE = Boolean(process.env.SITE_URL);
 /**
  * Open and upcoming IPOs, and everything else read from prospectuses. SEBI hasn't given permission to publish
