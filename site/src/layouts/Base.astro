@@ -1,7 +1,7 @@
 ---
 import '../styles/global.css';
 import Search from '../components/Search.astro';
-import { INDEXABLE, SITE_NAME } from '../config';
+import { INDEXABLE, PROSPECTUSES, SITE_NAME } from '../config';
 import { meta } from '../lib/data';
 import { month } from '../lib/format';
 
@@ -15,9 +15,10 @@ interface Props {
 const { title, description, thin = false, trail } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const nav = [
-  { name: 'Open and upcoming', href: '/upcoming/' },
+  ...(PROSPECTUSES ? [{ name: 'Open and upcoming', href: '/upcoming/' }] : []),
   { name: 'All IPOs', href: '/screener/' },
   { name: 'Who gets the money', href: '/who-gets-the-money/' },
+  { name: 'Records', href: '/records/' },
   { name: 'By year', href: '/year/' },
 ];
 const crumbs = trail && JSON.stringify({
@@ -117,6 +118,6 @@ const speculate = JSON.stringify({
     .bar { gap: 0 1.25rem; }
     .bar > :global(search) { order: 2; margin: 0; inline-size: 100%; }
     nav[aria-label='Main'] { order: 3; inline-size: 100%; }
-    nav[aria-label='Main'] ul { justify-content: space-between; gap: 0 0.75rem; }
+    nav[aria-label='Main'] ul { gap: 0 0.75rem; font-size: 1rem; }
   }
 </style>

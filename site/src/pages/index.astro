@@ -1,10 +1,12 @@
 ---
 import Base from '../layouts/Base.astro';
 import IpoTable from '../components/IpoTable.astro';
+import Largest from '../components/Largest.astro';
 import MonthChart from '../components/MonthChart.astro';
 import OfferList from '../components/OfferList.astro';
 import Split from '../components/Split.astro';
 import YearTable from '../components/YearTable.astro';
+import { PROSPECTUSES } from '../config';
 import { ipos, mainboard, meta, offers, sme } from '../lib/data';
 import { crore, month, num, share, times } from '../lib/format';
 import { claim, median, sellers, summarise } from '../lib/stats';
@@ -19,7 +21,7 @@ const latest = [...ipos].reverse().slice(0, 10);
 const span = `${month(meta.first)} to ${month(meta.last)}`;
 ---
 <Base title="Indian IPOs: what was sold, who got the money and how many people bid"
-  description={`${num(ipos.length)} mainboard and SME IPOs listed in India from ${span}, with issue price, size, subscription and how much went to selling shareholders. Plus IPOs open now.`}>
+  description={`${num(ipos.length)} mainboard and SME IPOs listed in India from ${span}, with issue price, size, subscription and how much went to selling shareholders.${PROSPECTUSES ? ' Plus IPOs open now.' : ''}`}>
   <section class="wrap hero">
     <div>
       <h1>Of every ₹100 invested in mainboard IPOs, ₹{sold} went to shareholders who were selling.</h1>
@@ -33,10 +35,12 @@ const span = `${month(meta.first)} to ${month(meta.last)}`;
       </p>
       <p><a href="/who-gets-the-money/">Who gets the money, by size of IPO</a></p>
     </div>
-    <div class="now">
-      <OfferList offers={offers} groups={['open', 'soon']} level={2} brief />
-      <p><a href="/upcoming/">Dates, sizes and recently closed IPOs</a></p>
-    </div>
+    {PROSPECTUSES
+      ? <div class="now">
+          <OfferList offers={offers} groups={['open', 'soon']} level={2} brief />
+          <p><a href="/upcoming/">Dates, sizes and recently closed IPOs</a></p>
+        </div>
+      : <Largest ipos={mainboard} />}
   </section>
 
   <section class="section"><div class="wrap">
@@ -46,7 +50,7 @@ const span = `${month(meta.first)} to ${month(meta.last)}`;
   <section class="section"><div class="wrap stack">
     <h2>Latest listings</h2>
     <IpoTable id="latest" ipos={latest} caption={`The 10 newest in SEBI’s Bulletin, which runs to ${month(meta.last)}`} />
-    <p><a href="/screener/">Search and filter all {num(ipos.length)}</a></p>
+    <p><a href="/screener/">Search and filter all {num(ipos.length)}</a>, or see <a href="/records/">the largest and most subscribed</a>.</p>
   </div></section>
 
   <section class="section"><div class="wrap stack">

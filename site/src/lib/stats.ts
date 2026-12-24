@@ -29,6 +29,13 @@ export function summarise(ipos: Ipo[]): Summary {
   };
 }
 
+/** The same totals for each band of size. Edges are in ₹ crore; a band starts at its lower edge. */
+export const bySize = (ipos: Ipo[], edges: number[]): (Summary & { from: number; to: number })[] =>
+  edges.slice(0, -1).map((from, i) => {
+    const to = edges[i + 1]!;
+    return { from, to, ...summarise(ipos.filter((d) => d.total >= from && d.total < to)) };
+  });
+
 /** Place among others, 1 = highest. Equal values share a place. */
 export const rank = (value: number, all: number[]): number => all.filter((v) => v > value).length + 1;
 

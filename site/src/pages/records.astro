@@ -1,0 +1,84 @@
+---
+import Base from '../layouts/Base.astro';
+import IpoTable from '../components/IpoTable.astro';
+import type { Ipo } from '../lib/types';
+import { mainboard, meta, sme } from '../lib/data';
+import { band, crore, month, num, plural, times } from '../lib/format';
+import { bySize, claim, summarise } from '../lib/stats';
+
+const TOP = 10;
+const boards = [
+  { key: 'mainboard', name: 'Mainboard', ipos: mainboard },
+  { key: 'sme', name: 'SME', ipos: sme },
+].map((b) => {
+  const bid = b.ipos.filter((d): d is Ipo & { times: number } => d.times !== undefined);
+  return {
+    ...b, all: summarise(b.ipos),
+    largest: [...b.ipos].sort((x, y) => y.total - x.total).slice(0, TOP),
+    most: [...bid].sort((x, y) => y.times - x.times).slice(0, TOP),
+    least: [...bid].sort((x, y) => x.times - y.times).slice(0, TOP),
+  };
+});
+const [main, small] = [boards[0]!, boards[1]!];
+const first = main.largest[0]!;
+
+const sizes = bySize(mainboard, [0, 500, 1000, 3000, Infinity]);
+const [under, over] = bySize(mainboard, [0, 1000, Infinity]) as [typeof sizes[number], typeof sizes[number]];
+claim(under.times > 2 * over.times, 'Smaller mainboard IPOs draw far more bids for each share');
+claim([...mainboard, ...sme].every((d) => d.times === undefined || d.times >= 1), 'Every IPO here drew at least as many bids as it had shares.');
+const span = `${month(meta.first)} to ${month(meta.last)}`;
+---
+<Base title={`Largest and most subscribed IPOs in India since ${month(meta.first)}`}
+  description={`The ${TOP} largest, most subscribed and least subscribed mainboard and SME IPOs listed in India from ${span}. ${first.name} is the largest, at ${crore(first.total)}.`}
+  trail={[{ name: 'Home', href: '/' }, { name: 'Records', href: '/records/' }]}>
+  <article class="wrap page">
+    <h1>The largest and most subscribed IPOs since {month(meta.first)}</h1>
+    <p class="lede">
+      <a href={`/ipo/${first.slug}/`}>{first.name}</a> is the largest, at {crore(first.total)}. The most heavily subscribed mainboard IPO
+      is <a href={`/ipo/${main.most[0]!.slug}/`}>{main.most[0]!.name}</a>, with bids for {times(main.most[0]!.times).slice(0, -1)} times its shares.
+    </p>
+    <p>These cover the {num(mainboard.length)} mainboard and {num(sme.length)} SME IPOs listed from {span}. Earlier IPOs aren’t here yet, so these aren’t all-time records.</p>
+
+    {boards.map((b) => (
+      <>
+        <section class="stack">
+          <h2>{b.name}: largest</h2>
+          <IpoTable id={`${b.key}-largest`} ipos={b.largest} sorted="total" caption={`The typical ${b.name === 'SME' ? 'SME' : 'mainboard'} IPO raised ${crore(b.all.size)}`} />
+        </section>
+        <section class="stack">
+          <h2>{b.name}: most subscribed</h2>
+          <IpoTable id={`${b.key}-most`} ipos={b.most} sorted="times" caption={`The typical ${b.name === 'SME' ? 'SME' : 'mainboard'} IPO was subscribed ${times(b.all.times)}`} />
+        </section>
+        {b === main && (
+          <section class="stack">
+            <h2>Smaller mainboard IPOs draw far more bids for each share</h2>
+            <p>
+              Mainboard IPOs of under {crore(under.to)} were typically subscribed {times(under.times)}. For larger ones it was {times(over.times)}.
+              A small offer takes less money to bid for many times over.
+            </p>
+            <table class="sizes">
+              <caption class="visually-hidden">Typical subscription by size of mainboard IPO</caption>
+              <thead><tr><th scope="col">Size of IPO</th><th scope="col">IPOs</th><th scope="col">Typical subscription</th></tr></thead>
+              <tbody>{sizes.map((s) => <tr><th scope="row">{band(s.from, s.to)}</th><td>{num(s.n)}</td><td>{times(s.times)}</td></tr>)}</tbody>
+            </table>
+          </section>
+        )}
+        <section class="stack">
+          <h2>{b.name}: least subscribed</h2>
+          <IpoTable id={`${b.key}-least`} ipos={b.least} sorted="times" lowestFirst caption="Lowest first" />
+          {b === main && <p class="quiet">Every IPO here drew at least as many bids as it had shares. One that falls well short is called off and the money returned, so it never lists and isn’t in SEBI’s table.</p>}
+        </section>
+      </>
+    ))}
+    <p class="more">See also <a href="/who-gets-the-money/">which IPOs paid the most to selling shareholders</a>. {plural(small.ipos.length - small.ipos.filter((d) => d.times !== undefined).length, 'SME IPO')} has no subscription figure in SEBI’s table. <a href="/methodology/">Sources and gaps</a>.</p>
+  </article>
+</Base>
+
+<style>
+  .page { padding-block: 1.5rem 3rem; }
+  .page > p { margin-block-start: 1rem; }
+  .page > section { margin-block-start: clamp(2.5rem, 5vw, 3.75rem); }
+  .page > .more { margin-block-start: clamp(2.5rem, 5vw, 3.75rem); }
+  .sizes { max-inline-size: 34rem; }
+  .sizes tr:hover > * { background: none; }
+</style>

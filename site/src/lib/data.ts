@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { PROSPECTUSES } from '../config';
 import type { Ipo, Meta, Offers } from './types';
 
 const read = <T>(name: string, step: string): T => {
@@ -12,7 +13,7 @@ const read = <T>(name: string, step: string): T => {
 export const ipos = read<Ipo[]>('ipos', 'sebi_bulletin');
 export const meta = read<Meta>('meta', 'sebi_bulletin');
 // Written by `python -m pipeline.sebi_offers build`, from the prospectuses on SEBI's site. Not in git.
-export const { checked, offers } = read<Offers>('offers', 'sebi_offers');
+export const { checked, offers }: Offers = PROSPECTUSES ? read<Offers>('offers', 'sebi_offers') : { checked: '', offers: [] };
 /** Offers SEBI's Bulletin doesn't have yet */
 export const pending = offers.filter((o) => !ipos.some((d) => d.slug === o.slug));
 

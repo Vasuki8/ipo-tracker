@@ -1,0 +1,8 @@
+---
+import UpcomingPage from '../../components/UpcomingPage.astro';
+import { PROSPECTUSES } from '../../config';
+
+// Written this way so that the page doesn't exist at all in a build without prospectuses.
+export const getStaticPaths = () => (PROSPECTUSES ? [{ params: { none: undefined } }] : []);
+---
+<UpcomingPage />

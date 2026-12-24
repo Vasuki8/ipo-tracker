@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ticks } from '../src/lib/axis';
 import { csv } from '../src/lib/csv';
-import { crore, date, dayMonth, list, month, ordinal, rupees, share, times } from '../src/lib/format';
+import { band, crore, date, dayMonth, list, month, ordinal, rupees, share, times } from '../src/lib/format';
 import { onSale, status, today, when } from '../src/lib/offers';
-import { claim, median, rank, sellers, setAside, similar, summarise } from '../src/lib/stats';
+import { bySize, claim, median, rank, sellers, setAside, similar, summarise } from '../src/lib/stats';
 import type { Ipo, Offer } from '../src/lib/types';
 import { type Entry, find } from '../src/scripts/find';
 import { type Filters, NONE, read, type Row, screen, write } from '../src/scripts/screen';
@@ -24,6 +24,12 @@ describe('stats', () => {
     const s = summarise([ipo({ fresh: 0, ofs: 900 }), ipo({ fresh: 100, ofs: 0 }), ipo({ fresh: 100, ofs: 0, times: undefined })]);
     expect(s).toMatchObject({ n: 3, raised: 1100, fresh: 200, ofs: 900, size: 100, times: 5 });
     expect(s.sellers).toBeCloseTo(81.8, 1);
+  });
+  it('puts each IPO in one band of size, by its lower edge', () => {
+    const bands = bySize([ipo({ fresh: 499, ofs: 0 }), ipo({ fresh: 500, ofs: 0, times: 2 }), ipo({ fresh: 999, ofs: 0, times: 4 }), ipo({ fresh: 1000, ofs: 0 })], [0, 500, 1000, Infinity]);
+    expect(bands.map((b) => [b.from, b.to, b.n])).toEqual([[0, 500, 1], [500, 1000, 2], [1000, Infinity, 1]]);
+    expect(bands[1]!.times).toBe(3);
+    expect(bands.map((b) => band(b.from, b.to))).toEqual(['Under ₹500 crore', '₹500 to 1,000 crore', '₹1,000 crore or more']);
   });
   it('splits one IPO', () => {
     expect([sellers({ fresh: 0, ofs: 5 }), sellers({ fresh: 5, ofs: 0 }), sellers({ fresh: 60, ofs: 40 })]).toEqual([100, 0, 40]);

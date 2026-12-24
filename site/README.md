@@ -1,12 +1,22 @@
 # Website
 
-A static site built with Astro: who gets the money in Indian IPOs. One page per IPO, open and upcoming IPOs, one page per listing year, a filterable list, and the sources and gaps.
+A static site built with Astro: who gets the money in Indian IPOs. One page per IPO, one page per listing year, a filterable list, the largest and most subscribed IPOs, and the sources and gaps. The private preview also has open and upcoming IPOs.
 
 Everything on it comes from SEBI. It uses no NSE or BSE data, because publishing that needs a licence.
 
 ## Run it
 
-Listed IPOs are in git (`sebi/`). Open and upcoming ones aren't, because they go out of date within days. Get them first, from the repository's top folder:
+Listed IPOs are in git (`sebi/`), so this is all it needs, from this folder:
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+Open and upcoming IPOs come from prospectuses on SEBI's site. SEBI hasn't given permission to publish those details yet, so they aren't in git and every build leaves them out unless you ask for them. To see them, run these from the repository's top folder:
 
 ```bash
 python -m pipeline.sebi_offers fetch
@@ -19,11 +29,7 @@ python -m pipeline.sebi_offers build
 Then, from this folder:
 
 ```bash
-npm install
-```
-
-```bash
-npm run dev
+PROSPECTUSES=yes npm run dev
 ```
 
 `npm run build` writes the site to `dist/`, `npm run check` checks types and `npm test` runs the unit tests.
@@ -31,6 +37,7 @@ npm run dev
 ## Before it goes live
 
 - **It's hidden from search engines until you set `SITE_URL`** (for example `SITE_URL=https://your-domain.in npm run build`). Without it, every page says `noindex` and `robots.txt` blocks everything.
+- **Leave `PROSPECTUSES` unset until SEBI agrees.** With it, the site also has the open and upcoming page and a page for each IPO that hasn't listed yet.
 - SEBI's website policy asks for permission by email before its material is reproduced. The Bulletin itself only asks for credit, which every page gives.
 - Only the private preview updates by itself, once a day, and only its open and upcoming IPOs (`pipeline/update_preview.sh`). The live site will need its own daily job. Listed IPOs need `sebi_bulletin` run once a month.
 - The name "IPO Tracker" is a placeholder in `src/config.ts`.

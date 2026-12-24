@@ -21,7 +21,7 @@ echo "== Reading them"
 python3 -m pipeline.sebi_offers build
 cd site
 [ -d node_modules ] || npm ci --silent --no-audit --no-fund
-npm run build > build.log 2>&1 || { tail -30 build.log; exit 1; }
+PROSPECTUSES=yes npm run build > build.log 2>&1 || { tail -30 build.log; exit 1; }
 rm build.log
 node scripts/preview.mjs dist preview
 echo "== Files to publish, each served at its path under $PWD/preview/"

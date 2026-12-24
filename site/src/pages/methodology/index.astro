@@ -1,5 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro';
+import { PROSPECTUSES } from '../../config';
 import { ipos, meta } from '../../lib/data';
 import { list, month, num, plural } from '../../lib/format';
 import { claim } from '../../lib/stats';
@@ -22,7 +23,7 @@ claim(noTimes === 1, 'one IPO has no subscription figure');
 
     <h2>Where it comes from</h2>
     <p>Listed IPOs come from the table of public issues in SEBI’s monthly Bulletin. SEBI allows the Bulletin’s contents to be reproduced if it is credited. Each IPO’s page links to the edition its figures come from.</p>
-    <p>Open and upcoming IPOs come from the prospectuses on SEBI’s website. We read the opening and closing dates, the lead managers and the amounts from each prospectus or its official summary.</p>
+    {PROSPECTUSES && <p>Open and upcoming IPOs come from the prospectuses on SEBI’s website. We read the opening and closing dates, the lead managers and the amounts from each prospectus or its official summary.</p>}
 
     <h2>What’s here</h2>
     <p>{num(ipos.length)} IPOs that listed from {span}: {num(count((d) => d.board === 'Mainboard'))} on the mainboard and {num(count((d) => d.board === 'SME'))} on the SME platforms of NSE and BSE. Rights issues, follow-on offers, REITs and InvITs are left out.</p>
@@ -51,8 +52,10 @@ claim(noTimes === 1, 'one IPO has no subscription figure');
       <li>IPOs listed before {month(meta.first)}. SEBI’s older Bulletins have them, and we haven’t added those yet.</li>
       <li>IPOs listed after {month(meta.last)}. SEBI’s figures come out about one to two months after a listing.</li>
       <li>Share prices and returns after listing. The exchanges own that data and charge for the right to publish it.</li>
-      <li>Price bands, lot sizes and live subscription for open IPOs.</li>
-      <li>Upcoming SME IPOs. Their prospectuses go to the exchanges, not to the SEBI list we read.</li>
+      {PROSPECTUSES
+        ? <><li>Price bands, lot sizes and live subscription for open IPOs.</li>
+          <li>Upcoming SME IPOs. Their prospectuses go to the exchanges, not to the SEBI list we read.</li></>
+        : <li>IPOs that are open for bids or coming up.</li>}
       <li>Grey-market premium. It isn’t regulated, can’t be checked, and we won’t publish it.</li>
     </ul>
   </article>

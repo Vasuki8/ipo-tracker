@@ -3,17 +3,12 @@ import Base from '../layouts/Base.astro';
 import IpoTable from '../components/IpoTable.astro';
 import Split from '../components/Split.astro';
 import { mainboard, meta, sme } from '../lib/data';
-import { crore, month, num, plural, share } from '../lib/format';
-import { claim, sellers, summarise } from '../lib/stats';
+import { band, crore, month, num, plural, share } from '../lib/format';
+import { bySize, claim, sellers, summarise } from '../lib/stats';
 
 const all = summarise(mainboard);
 const small = summarise(sme);
-const edges = [0, 500, 1000, 3000, Infinity];
-const bands = edges.slice(0, -1).map((from, i) => {
-  const to = edges[i + 1]!;
-  const ipos = mainboard.filter((d) => d.total >= from && d.total < to);
-  return { label: i === 0 ? `Under ${crore(to)}` : to === Infinity ? `${crore(from)} or more` : `₹${num(from)} to ${num(to)} crore`, ...summarise(ipos) };
-});
+const bands = bySize(mainboard, [0, 500, 1000, 3000, Infinity]);
 claim(bands.every((b, i) => i === 0 || b.sellers > bands[i - 1]!.sellers), 'The bigger the IPO, the more of it is a sale');
 
 const none = mainboard.filter((d) => d.ofs === 0).length;
@@ -45,7 +40,7 @@ const span = `${month(meta.first)} to ${month(meta.last)}`;
         <thead class="visually-hidden"><tr><th scope="col">Size of IPO</th><th scope="col">Company and sellers</th></tr></thead>
         <tbody>{bands.map((b) => (
           <tr>
-            <th scope="row">{b.label}<small>{plural(b.n, 'IPO')}, {crore(b.raised)}</small></th>
+            <th scope="row">{band(b.from, b.to)}<small>{plural(b.n, 'IPO')}, {crore(b.raised)}</small></th>
             <td><Split fresh={b.fresh} ofs={b.ofs} /><span class="ends"><span>{share(100 - b.sellers)}</span><span>{share(b.sellers)}</span></span></td>
           </tr>
         ))}</tbody>

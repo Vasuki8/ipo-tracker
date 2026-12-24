@@ -4,8 +4,11 @@ import { croreCell, date, month, rupees, share, times } from '../lib/format';
 import { sellers } from '../lib/stats';
 import Split from './Split.astro';
 
-interface Props { id: string; caption: string; ipos: Ipo[]; sorted?: 'listed' | 'none'; /** For narrow columns: no issue price */ compact?: boolean }
-const { id, caption, ipos, sorted = 'listed', compact = false } = Astro.props;
+interface Props { id: string; caption: string; ipos: Ipo[]; /** The column the rows are already in order of */ sorted?: 'listed' | 'total' | 'times' | 'none'; lowestFirst?: boolean; /** For narrow columns: no issue price */ compact?: boolean }
+const { id, caption, ipos, sorted = 'listed', lowestFirst = false, compact = false } = Astro.props;
+// Ranked by subscription, that column comes first, or a phone would cut it off
+const bidsFirst = sorted === 'times';
+const order = (column: string) => (sorted === column ? (lowestFirst ? 'ascending' : 'descending') : undefined);
 const listed = (d: Ipo) => (d.listedDoubt ? month(d.listed) : date(d.listed));
 ---
 <div class="table-wrap" role="region" aria-labelledby={`${id}-caption`} tabindex="0">
@@ -14,10 +17,11 @@ const listed = (d: Ipo) => (d.listedDoubt ? month(d.listed) : date(d.listed));
     <thead>
       <tr>
         <th scope="col"><button type="button" commandfor={id} command="--sort" aria-description="Sortable">Company</button></th>
-        <th scope="col" class="wide-only" aria-sort={sorted === 'listed' ? 'descending' : undefined}><button type="button" commandfor={id} command="--sort" aria-description="Sortable">Listed</button></th>
-        <th scope="col" data-type="number"><button type="button" commandfor={id} command="--sort" aria-description="Sortable">Raised, ₹&nbsp;crore</button></th>
+        <th scope="col" class="wide-only" aria-sort={order('listed')}><button type="button" commandfor={id} command="--sort" aria-description="Sortable">Listed</button></th>
+        {bidsFirst && <th scope="col" data-type="number" aria-sort={order('times')}><button type="button" commandfor={id} command="--sort" aria-description="Sortable">Subscribed</button></th>}
+        <th scope="col" data-type="number" aria-sort={order('total')}><button type="button" commandfor={id} command="--sort" aria-description="Sortable">Raised, ₹&nbsp;crore</button></th>
         <th scope="col" data-type="number"><button type="button" commandfor={id} command="--sort" aria-description="Sortable">To sellers</button></th>
-        <th scope="col" data-type="number"><button type="button" commandfor={id} command="--sort" aria-description="Sortable">Subscribed</button></th>
+        {!bidsFirst && <th scope="col" data-type="number" aria-sort={order('times')}><button type="button" commandfor={id} command="--sort" aria-description="Sortable">Subscribed</button></th>}
         {!compact && <th scope="col" data-type="number"><button type="button" commandfor={id} command="--sort" aria-description="Sortable">Issue price</button></th>}
       </tr>
     </thead>
@@ -26,9 +30,10 @@ const listed = (d: Ipo) => (d.listedDoubt ? month(d.listed) : date(d.listed));
         <tr>
           <th scope="row"><a href={`/ipo/${d.slug}/`}>{d.name}</a><small class="narrow-only">{listed(d)}</small></th>
           <td class="wide-only" data-value={d.listed}>{listed(d)}</td>
+          {bidsFirst && <td data-value={d.times ?? ''}>{times(d.times)}</td>}
           <td data-value={d.total}>{croreCell(d.total)}</td>
           <td data-value={sellers(d)}><span class="with-bar"><Split fresh={d.fresh} ofs={d.ofs} />{share(sellers(d))}</span></td>
-          <td data-value={d.times ?? ''}>{times(d.times)}</td>
+          {!bidsFirst && <td data-value={d.times ?? ''}>{times(d.times)}</td>}
           {!compact && <td data-value={d.issue}>{rupees(d.issue)}</td>}
         </tr>
       ))}

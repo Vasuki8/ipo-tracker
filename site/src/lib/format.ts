@@ -24,6 +24,9 @@ export function crore(x: number): string {
   if (x >= 99_950) return `₹${(x / 100_000).toFixed(2).replace(/\.?0+$/, '')} lakh crore`;
   return `₹${x < 100 ? inr.format(Number(x.toFixed(1))) : whole.format(x)} crore`;
 }
+/** Under ₹500 crore; ₹500 to 1,000 crore; ₹3,000 crore or more */
+export const band = (from: number, to: number): string =>
+  from === 0 ? `Under ${crore(to)}` : to === Infinity ? `${crore(from)} or more` : `₹${num(from)} to ${num(to)} crore`;
 /** For table cells under a "₹ crore" heading */
 export const croreCell = (x: number): string => (x < 100 ? inr.format(Number(x.toFixed(1))) : whole.format(x));
 
