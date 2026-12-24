@@ -1,5 +1,8 @@
-/** The day the rules in the guides were last compared with SEBI's own documents. Change it only after checking them again. */
-export const CHECKED = '2026-12-24';
+import { longDate } from './format';
+import rules from './rules.json';
+
+/** The day the guides were last compared with SEBI's rules. Change rules.json only after checking all of them again. */
+export const CHECKED = rules.checked;
 
 export interface Guide { slug: string; name: string; blurb: string }
 export const guides = [
@@ -12,8 +15,8 @@ export const hrefOf = (slug: Slug): string => `/guides/${slug}/`;
 
 export interface Source { name: string; url: string }
 export const REGULATIONS: Source = {
-  name: 'SEBI’s rules for public issues (ICDR Regulations, last amended on 21 March 2026)',
-  url: 'https://www.sebi.gov.in/legal/regulations/mar-2026/securities-and-exchange-board-of-india-issue-of-capital-and-disclosure-requirements-regulations-2018-last-amended-on-march-21-2026-_100581.html',
+  name: `SEBI’s rules for public issues (ICDR Regulations, last amended on ${longDate(rules.amended)})`,
+  url: rules.url,
 };
 export const BOARD: Source = {
   name: 'SEBI board decisions of 22 December 2026',

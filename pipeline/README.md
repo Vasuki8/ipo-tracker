@@ -12,10 +12,12 @@ See `docs/data-test-findings.md` for what was tested and what was found.
 | Module | Source | What it gives |
 |---|---|---|
 | `sebi_bulletin.py` | The company-wise table in SEBI's monthly Bulletin (Excel) | Listed IPOs, mainboard and SME: listing date, issue price, money to the company and to selling shareholders, times subscribed, and shares for each kind of investor. Out about 3 to 8 weeks after listing. |
+| `sebi_rules.py` | SEBI's list of regulations | Whether SEBI has amended its rules for public issues since the website's guides were checked. |
 | `sebi_offers.py` | The newest prospectuses on SEBI's site (PDF) | Open and upcoming mainboard IPOs: dates, size, lead managers, registrar. No price band or lot size, which these documents leave blank. |
 
 ```bash
-# Once a month. `check` says whether SEBI has published an edition the site doesn't have
+# Once a month. `check` says whether SEBI has published an edition the site doesn't have, or changed its rules
+python -m pipeline.sebi_rules check
 python -m pipeline.sebi_bulletin check
 python -m pipeline.sebi_bulletin fetch
 python -m pipeline.sebi_bulletin build
