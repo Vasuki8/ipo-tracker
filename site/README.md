@@ -1,6 +1,6 @@
 # Website
 
-A static site built with Astro: who gets the money in Indian IPOs. One page per IPO, one page per listing year, a filterable list, the largest and most subscribed IPOs, and the sources and gaps. The private preview also has open and upcoming IPOs.
+A static site built with Astro: who gets the money in Indian IPOs. One page per IPO, one page per listing year, a filterable list, the largest and most subscribed IPOs, the sources and gaps, and three short guides. The private preview also has open and upcoming IPOs.
 
 Everything on it comes from SEBI. It uses no NSE or BSE data, because publishing that needs a licence.
 
@@ -46,6 +46,7 @@ PROSPECTUSES=yes npm run dev
 
 - `src/lib/stats.ts` works out every total, median and percentage. `claim()` stops the build if the data no longer supports a sentence written on a page, so headlines can't go stale unnoticed.
 - Blue is money to the company, orange is money to selling shareholders, everywhere on the site. Orange is faint against white, so a number or a table always goes with it.
+- `src/pages/guides/` explains the terms. SEBI's rules in it were checked by hand on the date in `src/lib/guides.ts`. **SEBI's board approved new SME rules on 22 December 2026 that weren't in force on that date.** When SEBI's page for the ICDR Regulations shows an amendment after 21 March 2026, compare all three guides with it, then change `CHECKED`.
 - `src/lib/offers.ts` works out from India's date which IPOs are open, coming up or closed. `src/scripts/offers.ts` does it again in the reader's browser, so a page built yesterday still groups them correctly.
 - Dates are kept as `YYYY-MM-DD` text and compared as text. They are calendar dates, not moments in time.
 - `scripts/preview.mjs` packages the built site as the private preview: one page that swaps its content, for a viewer where ordinary links don't work.

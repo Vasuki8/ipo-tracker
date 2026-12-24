@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Facts from './Facts.astro';
+import GuideLinks from './GuideLinks.astro';
 import IpoTable from './IpoTable.astro';
 import Split from './Split.astro';
 import type { Offer } from '../lib/types';
@@ -69,6 +70,10 @@ const dates = `${longDate(o.opens)} to ${longDate(o.closes)}`;
     <aside class="stack">
       <h2>IPO details</h2>
       <Facts facts={facts} />
+      <div class="stack sources">
+        <h3>What the figures mean</h3>
+        <GuideLinks slugs={[...(o.kind === 'fresh' ? [] : ['offer-for-sale' as const]), 'ipo-subscription']} />
+      </div>
       <div class="stack sources">
         <h3>Source</h3>
         <p><a href={o.page}>Prospectus on SEBI’s site</a>, filed {longDate(o.filed)}. We last checked for new ones on {longDate(checked)}. Companies can change dates after filing.</p>

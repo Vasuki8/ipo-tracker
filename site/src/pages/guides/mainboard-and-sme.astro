@@ -1,0 +1,74 @@
+---
+import GuidePage from '../../components/GuidePage.astro';
+import RuleTable from '../../components/RuleTable.astro';
+import { mainboard, meta, sme } from '../../lib/data';
+import { crore, month, num, share, times } from '../../lib/format';
+import { BOARD, REGULATIONS, SME_REVIEW } from '../../lib/guides';
+import { claim, summarise } from '../../lib/stats';
+
+const main = summarise(mainboard);
+const small = summarise(sme);
+claim(main.size > 10 * small.size, 'SME IPOs are far smaller');
+---
+<GuidePage slug="mainboard-and-sme" sources={[REGULATIONS, SME_REVIEW, BOARD]}
+  title="Mainboard vs SME IPO: minimum bid, rules and the 2026 changes"
+  description="An SME IPO needs a bid of over ₹2 lakh, against ₹10,000 to ₹15,000 on the mainboard. How the rules differ, what the figures show, and what SEBI approved in December 2026.">
+  <p class="lede">SME IPOs are for smaller companies, which list on a separate platform run by NSE or BSE. The companies are smaller, but the smallest bid is far larger: over ₹2 lakh, against ₹10,000 to ₹15,000 on the mainboard.</p>
+
+  <div class="notice stack">
+    <h2>The SME rules are about to change</h2>
+    <p>SEBI’s board approved new rules on 22 December 2026. They start only once they’re published in the Official Gazette, and for 90 days after that a company can choose the old rules or the new ones. <a href="#new-rules">What will change</a>.</p>
+  </div>
+
+  <section class="stack">
+    <h2>How the rules differ today</h2>
+    <RuleTable caption="The main rules for each kind of IPO" first="Rule" columns={['Mainboard', 'SME']} rows={[
+      { rule: 'Smallest bid', cells: ['₹10,000 to ₹15,000', 'Two lots, worth over ₹2 lakh'] },
+      { rule: 'Smallest trade after listing', cells: ['One share', 'One lot. Its size depends on the price, from 100 shares to 10,000'] },
+      { rule: 'Profit needed', cells: ['An average operating profit of at least ₹15 crore a year over three years, or at least 75% of the offer sold to institutions', 'An operating profit of at least ₹1 crore in two of the last three years'] },
+      { rule: 'Size of company', cells: ['No upper limit', 'Paid-up capital of up to ₹25 crore after the IPO. That counts shares at face value, not market price'] },
+      { rule: 'Who checks the prospectus', cells: ['SEBI, which can ask for changes', 'The stock exchange. SEBI doesn’t comment on it'] },
+      { rule: 'Offer for sale', cells: ['Can be the whole IPO', 'At most 20% of the IPO'] },
+      { rule: 'If there aren’t enough bids', cells: ['Called off if bids for new shares fall below 90%', 'Underwriters buy the rest'] },
+      { rule: 'Market maker', note: 'A broker who must offer to buy and sell', cells: ['Not required', 'Required for three years'] },
+      { rule: 'Fewest people given shares', cells: ['1,000', '200'] },
+    ]} />
+  </section>
+
+  <section class="stack">
+    <h2>What the figures show</h2>
+    <RuleTable caption={`IPOs listed from ${month(meta.first)} to ${month(meta.last)}`} first="Figure" columns={['Mainboard', 'SME']} rows={[
+      { rule: 'IPOs', cells: [num(main.n), num(small.n)] },
+      { rule: 'Typical size', cells: [crore(main.size), crore(small.size)] },
+      { rule: 'Total raised', cells: [crore(main.raised), crore(small.raised)] },
+      { rule: 'Share of the money that went to sellers', cells: [share(main.sellers), share(small.sellers)] },
+      { rule: 'Typical subscription', cells: [times(main.times), times(small.times)] },
+    ]} />
+    <p>“Typical” is the median: half the IPOs are above it and half below. <a href="/screener/">See all of them</a>.</p>
+  </section>
+
+  <section class="stack">
+    <h2>What it means if you buy SME shares</h2>
+    <ul>
+      <li><strong>You can normally sell only in whole lots,</strong> not a few shares at a time as on the mainboard.</li>
+      <li><strong>There may be few buyers.</strong> A market maker has to offer to buy and sell for the first three years, but not after that.</li>
+      <li><strong>SEBI hasn’t reviewed the prospectus.</strong> The stock exchange does that before the IPO.</li>
+    </ul>
+  </section>
+
+  <section class="stack" id="new-rules">
+    <h2>What will change for SME IPOs</h2>
+    <p>These are SEBI’s decisions of 22 December 2026. The final wording may add conditions.</p>
+    <RuleTable caption="SME rules today and after the change" first="Rule" columns={['Today', 'New rules']} rows={[
+      { rule: 'Smallest bid', cells: ['Two lots, worth over ₹2 lakh', '₹1 lakh: four lots of ₹25,000'] },
+      { rule: 'Smallest trade after listing', cells: ['One lot', 'One share'] },
+      { rule: 'Size of company', cells: ['Paid-up capital of up to ₹25 crore', 'Market value of up to ₹1,000 crore must use the SME platform. From there to ₹4,000 crore, the company can choose'] },
+      { rule: 'Profit needed', cells: ['At least ₹1 crore in two of the last three years', 'An average of at least ₹3 crore a year over three years, or at least 75% of the offer sold to institutions'] },
+      { rule: 'If there aren’t enough bids', cells: ['Underwriters buy the rest', 'Called off below 90%'] },
+      { rule: 'Market maker', cells: ['Required for three years', 'Not required'] },
+      { rule: 'Fewest people given shares', cells: ['200', '500'] },
+    ]} />
+    <p>One-share trading and the end of market makers will also apply to SME shares that are already listed, from dates SEBI will announce separately.</p>
+    <p>Some companies that would have joined the mainboard will have to use the SME platform instead. So SME figures from before and after the change won’t be directly comparable.</p>
+  </section>
+</GuidePage>

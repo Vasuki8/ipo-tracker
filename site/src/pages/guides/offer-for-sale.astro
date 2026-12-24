@@ -1,0 +1,91 @@
+---
+import GuidePage from '../../components/GuidePage.astro';
+import RuleTable from '../../components/RuleTable.astro';
+import Split from '../../components/Split.astro';
+import { mainboard, meta, sme } from '../../lib/data';
+import { crore, month, num, share } from '../../lib/format';
+import { BOARD, REGULATIONS } from '../../lib/guides';
+import { claim, sellers, summarise } from '../../lib/stats';
+
+const all = summarise(mainboard);
+const onlyNew = mainboard.filter((d) => d.ofs === 0);
+const onlySale = mainboard.filter((d) => d.fresh === 0);
+const both = mainboard.filter((d) => d.ofs > 0 && d.fresh > 0);
+const largest = (list: typeof mainboard) => [...list].sort((a, b) => b.total - a.total)[0]!;
+const examples = [largest(onlyNew), largest(both), largest(onlySale)];
+const smeNew = sme.filter((d) => d.ofs === 0).length;
+claim(both.length > mainboard.length / 2, 'Most mainboard IPOs mix the two.');
+claim(smeNew > sme.length / 2, 'Most SME IPOs have no offer for sale at all.');
+---
+<GuidePage slug="offer-for-sale" sources={[REGULATIONS, BOARD]}
+  title="What is an offer for sale (OFS) in an IPO?"
+  description={`In an offer for sale, existing shareholders sell their own shares and the company gets none of the money. ${share(all.sellers)} of mainboard IPO money since ${month(meta.first)} went this way.`}>
+  <p class="lede">An offer for sale is the part of an IPO where people who already own shares sell them. The money goes to them, not to the company.</p>
+  <p>
+    The other part is the “fresh issue”: new shares, sold to raise money for the company. Most mainboard IPOs mix the two.
+    Of the {num(mainboard.length)} listed since {month(meta.first)}, {num(both.length)} had both, {num(onlyNew.length)} had only new shares, and {num(onlySale.length)} were only a sale.
+    Altogether, {share(all.sellers)} of the money went to sellers.
+  </p>
+
+  <section class="stack">
+    <h2>Three real examples</h2>
+    <p class="key"><span><i class="swatch"></i>To the company</span><span><i class="swatch sold"></i>To selling shareholders</span></p>
+    <table class="examples">
+      <caption class="visually-hidden">Where the money went in the largest mainboard IPO of each kind</caption>
+      <thead class="visually-hidden"><tr><th scope="col">IPO</th><th scope="col">Company and sellers</th></tr></thead>
+      <tbody>{examples.map((d) => (
+        <tr>
+          <th scope="row"><a href={`/ipo/${d.slug}/`}>{d.name}</a><small>{d.ofs === 0 ? 'Only new shares' : d.fresh === 0 ? 'Only a sale' : 'Both'}, {crore(d.total)}</small></th>
+          <td><Split fresh={d.fresh} ofs={d.ofs} /><span class="ends"><span>{share(100 - sellers(d))}</span><span>{share(sellers(d))}</span></span></td>
+        </tr>
+      ))}</tbody>
+    </table>
+    <p class="quiet">The largest mainboard IPO of each kind since {month(meta.first)}.</p>
+  </section>
+
+  <section class="stack">
+    <h2>New shares or old: what’s different</h2>
+    <p>You don’t choose which kind you get, and you pay the same price for either. Once you own them, the shares are the same.</p>
+    <RuleTable caption="New shares and an offer for sale compared" first="What changes" columns={['New shares', 'Offer for sale']} rows={[
+      { rule: 'Who gets the money', cells: ['The company', 'The shareholders who sell'] },
+      { rule: 'What it pays for', cells: ['What the prospectus lists, such as a new factory or repaying loans', 'Nothing at the company'] },
+      { rule: 'Number of shares in the company', cells: ['Goes up, so each older share is a smaller part of the company', 'Stays the same'] },
+    ]} />
+  </section>
+
+  <section class="stack">
+    <h2>Who can sell, and how much</h2>
+    <ul>
+      <li><strong>They need to have held the shares for a year</strong> before the company files its draft prospectus. There are a few exceptions, such as some government companies.</li>
+      <li><strong>Mainboard companies that don’t meet SEBI’s profit test have limits.</strong> A shareholder with more than 20% of the company can sell at most half of their shares. One with less can sell shares that make up at most 10% of the company.</li>
+      <li><strong>SME IPOs have had tighter limits since March 2025.</strong> The sale can be at most 20% of the IPO, and each seller can sell at most half of their shares. {num(smeNew)} of the {num(sme.length)} SME IPOs here had no sale at all. SEBI approved a new set of rules for these sales on 22 December 2026, but they aren’t in force yet.</li>
+    </ul>
+  </section>
+
+  <section class="stack">
+    <h2>Is a large offer for sale a bad sign?</h2>
+    <p>Not by itself. Investment funds have to sell at some point to pay back their own investors, and an IPO is a normal time to do it. When a parent company or the government sells part of its stake, the listed company gets nothing either.</p>
+    <p>The prospectus answers the questions worth asking:</p>
+    <ul>
+      <li><strong>Who is selling?</strong> A fund that invested years ago is different from the founders.</li>
+      <li><strong>How much are they keeping?</strong> Compare what each seller owns before and after the IPO.</li>
+      <li><strong>What did they pay?</strong> SEBI requires the prospectus to give each seller’s average cost per share.</li>
+      <li><strong>What is the new money for?</strong> If there’s no fresh issue, there isn’t any.</li>
+    </ul>
+    <p><a href="/who-gets-the-money/">See how much went to sellers, by size of IPO</a>.</p>
+  </section>
+
+  <section class="stack">
+    <h2>The other “offer for sale”</h2>
+    <p>Large shareholders of companies that are already listed can also sell through a special window on the stock exchanges. That’s called an offer for sale too, but it isn’t an IPO, and none of those sales are on this site.</p>
+  </section>
+</GuidePage>
+
+<style>
+  .examples { max-inline-size: 52rem; }
+  .examples tbody th { inline-size: 14rem; min-inline-size: 9rem; position: static; }
+  .examples td { white-space: normal; vertical-align: middle; }
+  .examples td :global(.split) { block-size: 1.5rem; }
+  .examples tr:hover > * { background: none; }
+  .ends { display: flex; justify-content: space-between; margin-block-start: 0.25rem; }
+</style>

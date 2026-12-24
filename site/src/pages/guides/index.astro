@@ -1,0 +1,24 @@
+---
+import Base from '../../layouts/Base.astro';
+import { guides, hrefOf } from '../../lib/guides';
+---
+<Base title="Guides to Indian IPOs: offers for sale, subscription, mainboard and SME"
+  description="Short, plain explanations of how Indian IPOs work, checked against SEBI’s own rules: what an offer for sale is, how to read subscription figures, and how SME IPOs differ."
+  trail={[{ name: 'Home', href: '/' }, { name: 'Guides', href: '/guides/' }]}>
+  <div class="wrap page">
+    <h1>How Indian IPOs work</h1>
+    <p class="lede">Short explanations of the figures on this site, checked against SEBI’s own rules.</p>
+    <ul>{guides.map((g) => (
+      <li><h2><a href={hrefOf(g.slug)}>{g.name}</a></h2><p>{g.blurb}</p></li>
+    ))}</ul>
+  </div>
+</Base>
+
+<style>
+  .page { padding-block: 1.5rem 3rem; }
+  .lede { margin-block-start: 1rem; }
+  ul { max-inline-size: 46rem; margin-block-start: 1.5rem; }
+  li { padding-block: 1.25rem; border-block-end: 1px solid var(--line); }
+  h2 { font-size: clamp(1.375rem, 1.25rem + 0.6vw, 1.75rem); }
+  li p { margin-block-start: 0.375rem; color: var(--ink-2); }
+</style>

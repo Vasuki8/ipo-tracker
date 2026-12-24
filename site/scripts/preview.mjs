@@ -97,6 +97,8 @@ async function show(first) {
   const name = location.hash.slice(1) || 'home';
   if (name === 'main') return main.focus();
   if (name === current && !first) return;
+  const spot = current && document.getElementById(name);
+  if (spot && main.contains(spot)) return spot.scrollIntoView();
   const mine = ++turn;
   let page;
   try { page = (await file(fileFor(name))).find((p) => p.name === name); }

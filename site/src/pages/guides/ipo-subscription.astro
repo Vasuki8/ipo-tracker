@@ -1,0 +1,103 @@
+---
+import GuidePage from '../../components/GuidePage.astro';
+import RuleTable from '../../components/RuleTable.astro';
+import { mainboard, meta, sme } from '../../lib/data';
+import { crore, month, num, times } from '../../lib/format';
+import { REGULATIONS } from '../../lib/guides';
+import { bySize, claim, setAside } from '../../lib/stats';
+
+const [under, over] = bySize(mainboard, [0, 1000, Infinity]) as [ReturnType<typeof bySize>[number], ReturnType<typeof bySize>[number]];
+claim(under.times > 2 * over.times, 'Small IPOs fill up faster');
+const cuts = mainboard.flatMap((d) => setAside(d) ?? []);
+const littleRetail = cuts.filter((c) => c.rii < 15).length;
+const known = sme.filter((d) => d.times !== undefined);
+const hundredSme = known.filter((d) => d.times! >= 100).length;
+const hundredMain = mainboard.filter((d) => (d.times ?? 0) >= 100).length;
+claim([...mainboard, ...known].every((d) => d.times! >= 1), 'Every IPO here drew at least as many bids as it had shares');
+
+// An invented IPO, to show how the overall figure hides the parts
+const made = { institutions: 60, highValue: 40, retail: 2 };
+const overall = 0.5 * made.institutions + 0.15 * made.highValue + 0.35 * made.retail;
+
+// SEBI's own example: ICDR Regulations, Schedule XIV, Part A, Example B
+const draw = { offered: 35_00_000, lot: 20, applicants: 2_00_000, bidFor: 328_00_000 };
+const lots = draw.offered / draw.lot;
+claim(lots / draw.applicants === 7 / 8, '7 in 8 of them got shares');
+---
+<GuidePage slug="ipo-subscription" sources={[REGULATIONS]}
+  title="How to read IPO subscription figures, and what they say about your chances"
+  description="“10 times subscribed” means ten bids for each share, not a one-in-ten chance. How shares are divided between institutions, high-value bidders and retail investors, with SEBI’s own example.">
+  <p class="lede">“Subscribed 10 times” means investors bid for ten shares for every one on offer. It doesn’t mean you have a one-in-ten chance of getting any.</p>
+
+  <section class="stack">
+    <h2>Each group has its own part of the IPO</h2>
+    <p>SEBI’s rules split the public offer between three groups. You compete only with others in your group. The split depends on whether the company meets SEBI’s profit test, which includes an average operating profit of at least ₹15 crore a year over three years.</p>
+    <RuleTable caption="How a mainboard IPO is divided" first="Group" columns={['Meets the test', 'Doesn’t meet it']} rows={[
+      { rule: 'Institutions', note: 'Mutual funds, insurers, banks, foreign funds', cells: ['Up to 50%', 'At least 75%'] },
+      { rule: 'High-value bidders', note: 'Others bidding for more than ₹2 lakh', cells: ['At least 15%', 'Up to 15%'] },
+      { rule: 'Retail investors', note: 'People bidding for up to ₹2 lakh', cells: ['At least 35%', 'Up to 10%'] },
+    ]} />
+    <p>In {num(littleRetail)} of the {num(cuts.length)} mainboard IPOs whose split we can show, retail investors got under 15% of the offer. Either the company came in by the second route, or too few retail investors bid.</p>
+    <p>SME IPOs with a price band use the first split. Those sold at one fixed price keep at least half for the last group. In both, that group is people who bid for the smallest amount allowed, which today is just over ₹2 lakh.</p>
+  </section>
+
+  <section class="stack">
+    <h2>The overall figure can mislead</h2>
+    <p>
+      Take an invented IPO that uses the first split. Institutions bid for {made.institutions} times their part, high-value bidders {made.highValue} times and retail investors {made.retail} times.
+      The headline would say {times(overall).slice(0, -1)} times subscribed, though retail investors bid for only twice what was set aside for them.
+    </p>
+    <p>If you’re bidding, look at the figure for your own group. The stock exchanges publish it while an IPO is open. SEBI’s table has only the overall figure, so that’s what this site shows.</p>
+  </section>
+
+  <section class="stack">
+    <h2>What it means for a retail investor’s chances</h2>
+    <p>
+      SEBI’s rulebook includes a worked example. Retail investors bid for {(draw.bidFor / draw.offered).toFixed(1)} times the shares set aside for them, yet {num(lots)} of the {num(draw.applicants)} people who applied got some. That’s 7 in 8.
+    </p>
+    <p>When there aren’t enough lots for everyone, a draw picks the winners and each one gets a single lot, however many they asked for. So what counts is the number of people, not the number of shares they bid for.</p>
+    <table class="draw">
+      <caption>From SEBI’s example: bidding for more lots didn’t improve the odds</caption>
+      <thead><tr><th scope="col">Bid for</th><th scope="col">People</th><th scope="col">Got one lot</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">1 lot</th><td>{num(10_000)}</td><td>{num(8_750)}</td></tr>
+        <tr><th scope="row">8 lots</th><td>{num(20_000)}</td><td>{num(17_500)}</td></tr>
+        <tr><th scope="row">16 lots</th><td>{num(10_000)}</td><td>{num(8_750)}</td></tr>
+      </tbody>
+    </table>
+    <p>If everyone bid for just one lot, the figure would match the odds: 10 times would mean 1 in 10. The more people who bid for several lots, the better the odds are than the figure suggests.</p>
+    <p>High-value bidders go through a similar draw. Bids of up to ₹10 lakh and bids above that have separate parts. Institutions get shares in proportion to what they bid for.</p>
+  </section>
+
+  <section class="stack">
+    <h2>Small IPOs fill up faster</h2>
+    <p>Bids worth ₹4,000 crore cover a ₹200 crore IPO 20 times over. The same bids wouldn’t cover half of a ₹10,000 crore one. So compare an IPO with others of about the same size.</p>
+    <p>
+      Since {month(meta.first)}, mainboard IPOs of under {crore(under.to)} were typically subscribed {times(under.times).slice(0, -1)} times, and larger ones {times(over.times).slice(0, -1)} times.
+      Bids reached 100 times in {num(hundredMain)} of {num(mainboard.length)} mainboard IPOs and {num(hundredSme)} of {num(known.length)} SME IPOs.
+    </p>
+    <p><a href="/records/">See the most and least subscribed IPOs</a>.</p>
+  </section>
+
+  <section class="stack">
+    <h2>When there aren’t enough bids</h2>
+    <p>A mainboard IPO that raises money for the company needs bids for at least 90% of it. If it falls short, it’s called off and everyone’s money is returned. A company that doesn’t meet the profit test also has to call its IPO off if institutions don’t take their 75%.</p>
+    <p>An SME IPO must be fully underwritten today, so the underwriters buy whatever is left. SEBI has approved replacing that with the 90% rule.</p>
+    <p>That’s one reason every subscription figure on this site is 1 or more: IPOs that were called off never listed.</p>
+  </section>
+
+  <section class="stack">
+    <h2>What the figure leaves out</h2>
+    <ul>
+      <li><strong>The company itself.</strong> It counts bids over a few days at one price. It isn’t a measure of the business.</li>
+      <li><strong>Anchor investors.</strong> In a mainboard IPO, up to 60% of the institutions’ part can go to large investors who bid the day before everyone else. SEBI’s table doesn’t say whether its figure counts them.</li>
+      <li><strong>Bids still to come.</strong> A figure from the first day is unfinished. Only the one from the close counts.</li>
+    </ul>
+  </section>
+</GuidePage>
+
+<style>
+  .draw { max-inline-size: 28rem; }
+  .draw tr:hover > * { background: none; }
+  .draw caption { inline-size: auto; }
+</style>

@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Facts from './Facts.astro';
+import GuideLinks from './GuideLinks.astro';
 import IpoTable from './IpoTable.astro';
 import Split from './Split.astro';
 import type { Ipo, Offer } from '../lib/types';
@@ -95,6 +96,10 @@ const bids = d.times === undefined ? '' : d.times < 1 ? `Bids covered ${times(d.
       <h2>IPO details</h2>
       <Facts facts={facts} />
       {d.listedDoubt && <p class="quiet">SEBI’s listing date for this IPO is a few days early, so we show the month only.</p>}
+      <div class="stack sources">
+        <h3>What the figures mean</h3>
+        <GuideLinks slugs={[...(d.ofs > 0 ? ['offer-for-sale' as const] : []), 'ipo-subscription', ...(d.board === 'SME' ? ['mainboard-and-sme' as const] : [])]} />
+      </div>
       <div class="stack sources">
         <h3>Sources</h3>
         <ul>
