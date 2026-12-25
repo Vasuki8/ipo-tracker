@@ -56,7 +56,7 @@ cpSync(join(dist, 'favicon.svg'), join(out, 'favicon.svg'));
 for (const f of readdirSync(join(dist, '_astro'))) if (/^(find|format|offers|sort-table)\./.test(f)) cpSync(join(dist, '_astro', f), join(out, 'js', f));
 const base = readdirSync(join(dist, '_astro')).find((f) => f.endsWith('.css'));
 writeFileSync(join(out, 'site.css'), readFileSync(join(dist, '_astro', base), 'utf8').replaceAll('url(/fonts/', 'url(fonts/') + '\n' + [...styles].join('\n')
-  + '\n:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}\n.preview-note{background:var(--surface-2);color:var(--ink-2);font-size:.9375rem;padding-block:.375rem}\n');
+  + '\n:root[data-theme=light]{color-scheme:light;--light:initial;--dark: }:root[data-theme=dark]{color-scheme:dark;--light: ;--dark:initial}\n.preview-note{background:var(--surface-2);color:var(--ink-2);font-size:.9375rem;padding-block:.375rem}\n');
 
 const home = readFileSync(join(dist, 'index.html'), 'utf8');
 const search = entry(...[...home.slice(0, home.indexOf('<main')).matchAll(SCRIPT)].map((m) => m.slice(1, 3))[0]);

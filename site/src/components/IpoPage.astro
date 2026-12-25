@@ -44,7 +44,7 @@ const where = d.ofs === 0 ? 'All of it went to the company.'
   : `${crore(d.fresh)} went to the company and ${crore(d.ofs)} to shareholders who sold.`;
 const bids = d.times === undefined ? '' : d.times < 1 ? `Bids covered ${times(d.times).slice(0, -1)} of each share on offer.` : `Investors bid for ${times(d.times).slice(0, -1)} times the shares on offer.`;
 ---
-<Base title={`${d.name} IPO: price, size, subscription and who got the money`}
+<Base title={`${d.name} IPO: issue price, size and subscription`}
   description={`${d.name} listed ${listed} at ${rupees(d.issue)} a share and raised ${crore(d.total)}. ${where}${d.times === undefined ? '' : ` Subscribed ${times(d.times)}.`}`}
   trail={[{ name: 'Home', href: '/' }, { name: String(year), href: `/year/${year}/` }, { name: d.name, href: `/ipo/${d.slug}/` }]}>
   <header class="wrap head">
@@ -72,7 +72,7 @@ const bids = d.times === undefined ? '' : d.times < 1 ? `Bids covered ${times(d.
               <caption id="cut-caption">Shares for each kind of investor{d.anchorsAdded && '. SEBI’s table left out the anchor investors that month, so we added them to the institutions'}</caption>
               <thead><tr><th scope="col">Investors</th><th scope="col">Shares</th><th scope="col">Share of the offer</th></tr></thead>
               <tbody>{groups.map(([name, part, shares]) => (
-                <tr><th scope="row">{name}</th><td>{num(shares)}</td><td><span class="with-bar"><span class="part"><i style={`inline-size:${part.toFixed(1)}%`}></i></span>{share(part)}</span></td></tr>
+                <tr><th scope="row">{name}</th><td>{num(shares)}</td><td><span class="with-bar"><span class="part"><i class="bar plain" style={`inline-size:${part.toFixed(1)}%`}></i></span>{share(part)}</span></td></tr>
               ))}</tbody>
             </table>
           </div>

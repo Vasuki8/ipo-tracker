@@ -41,6 +41,8 @@ PROSPECTUSES=yes HANDBOOK=yes npm run dev
 - **Leave `HANDBOOK` unset too.** With it, the site has a page of IPOs each year since 1993, from SEBI's Handbook of Statistics. It needs `sebi/history.json`, which `python -m pipeline.sebi_handbook fetch` and then `build` write.
 - SEBI's website policy asks for permission by email before its material is reproduced. The Bulletin itself only asks for credit, which every page gives.
 - Only the private preview updates by itself, once a day, and only its open and upcoming IPOs (`pipeline/update_preview.sh`). The live site will need its own daily job. Listed IPOs need `sebi_bulletin` run once a month.
+- **Still missing:** a contact address for corrections, a privacy page, and an image for links shared on WhatsApp and elsewhere. The site sets no cookies and loads nothing from other companies, so the privacy page can say just that until there are adverts or visitor statistics.
+- The host needs to compress files, answer unknown addresses with `404.html` and status 404, and let browsers keep `/_astro/` and `/fonts/` for a year.
 - The name, IPO Facts, is set in `src/config.ts`. Check that the domain and the trademark are free before launch.
 
 ## Where things are
@@ -49,6 +51,8 @@ PROSPECTUSES=yes HANDBOOK=yes npm run dev
 - Blue is money to the company, orange is money to selling shareholders, everywhere on the site. Orange is faint against white, so a number or a table always goes with it. The mainboard and SME have their own two colours, used only on the page of IPOs each year since 1993.
 - `src/pages/guides/` explains the terms. SEBI's rules in it were checked by hand on the date in `src/lib/rules.json`. **SEBI's board approved new SME rules on 22 December 2026 that weren't in force on that date.** `python -m pipeline.sebi_rules check` says when SEBI has amended them. Then compare all three guides with the new text and update `rules.json`.
 - `src/lib/offers.ts` works out from India's date which IPOs are open, coming up or closed. `src/scripts/offers.ts` does it again in the reader's browser, so a page built yesterday still groups them correctly.
+- `src/styles/global.css` writes each colour as light then dark. It doesn't use `light-dark()`, because older phones would show no colours. It also has stand-in fonts matched to Anek Latin's width: without them the page jumps when the real font arrives. Measure again if the font changes.
+- Anything drawn only with a background colour vanishes in Windows high contrast mode. Give new chart parts the class `bar`, which keeps it.
 - Dates are kept as `YYYY-MM-DD` text and compared as text. They are calendar dates, not moments in time.
 - `scripts/preview.mjs` packages the built site as the private preview: one page that swaps its content, for a viewer where ordinary links don't work.
 - The typeface is Anek Latin, served from `public/fonts` under the Open Font License.

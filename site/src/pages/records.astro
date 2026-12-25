@@ -66,7 +66,7 @@ const span = `${month(meta.first)} to ${month(meta.last)}`;
         )}
         <section class="stack">
           <h2>{b.name}: least subscribed</h2>
-          <IpoTable id={`${b.key}-least`} ipos={b.least} sorted="times" lowestFirst caption="Lowest first" />
+          <IpoTable id={`${b.key}-least`} ipos={b.least} sorted="times" lowestFirst caption={`${b.name === 'SME' ? 'SME' : 'Mainboard'} IPOs, lowest first`} />
           {b === main && <p class="quiet">Every IPO here drew at least as many bids as it had shares. One that falls well short is called off and the money returned, so it never lists and isn’t in SEBI’s table.</p>}
         </section>
       </>

@@ -1,4 +1,6 @@
 /** Filtering for the list of all IPOs. No page access here, so it can be tested. */
+import { crore, num, share, times } from '../lib/format';
+import { median } from '../lib/stats';
 import { matches } from './find';
 
 /** Money is in ₹ crore */
@@ -53,4 +55,13 @@ export function screen(rows: Row[], f: Filters): Row[] {
     if (!f.money) return true;
     return { company: r[7] === 0, mixed: r[6] > 0 && r[7] > 0, most: sold(r) > 50, sellers: r[6] === 0 }[f.money];
   });
+}
+
+/** What the list adds up to: the count, shown in bold, and the rest of the sentence */
+export function describe(rows: Row[]): [string, string] {
+  if (rows.length === 0) return ['0 IPOs', '. Try a shorter name or fewer filters.'];
+  const raised = rows.reduce((t, r) => t + total(r), 0);
+  const sale = rows.reduce((t, r) => t + r[7], 0);
+  const typical = rows.length > 2 ? ` The typical one was subscribed ${times(median(rows.flatMap((r) => r[8] ?? [])))}.` : '';
+  return [rows.length === 1 ? '1 IPO' : `${num(rows.length)} IPOs`, ` raised ${crore(raised)}. ${share((sale / raised) * 100)} went to selling shareholders.${typical}`];
 }

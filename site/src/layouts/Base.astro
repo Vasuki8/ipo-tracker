@@ -31,6 +31,8 @@ const crumbs = trail && JSON.stringify({
     '@type': 'ListItem', position: i + 1, name: t.name, item: new URL(t.href, Astro.site).href,
   })),
 }).replaceAll('<', '\\u003c');
+// Tells search engines what to call the site, on the home page as they ask
+const site = Astro.url.pathname === '/' && JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, url: canonical });
 const speculate = JSON.stringify({
   prefetch: [{ where: { and: [{ href_matches: '/*' }, { not: { href_matches: '/data/*' } }] }, eagerness: 'moderate' }],
 });
@@ -43,7 +45,7 @@ const speculate = JSON.stringify({
     <meta name="color-scheme" content="light dark" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
+    {!thin && <link rel="canonical" href={canonical} />}
     {(!INDEXABLE || thin) && <meta name="robots" content="noindex" />}
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -52,6 +54,7 @@ const speculate = JSON.stringify({
     <meta property="og:url" content={canonical} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin />
+    {site && <script is:inline type="application/ld+json" set:html={site} />}
     {crumbs && <script is:inline type="application/ld+json" set:html={crumbs} />}
     <script is:inline type="speculationrules" set:html={speculate} />
   </head>

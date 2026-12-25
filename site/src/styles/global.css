@@ -15,21 +15,51 @@
   unicode-range: U+20B9;
 }
 
+/* These stand in until Anek Latin arrives. Each is scaled to take up the same room, or lines would break
+   differently and the page would jump. Roboto is for Android and Arial for everything else. Headings are bold and
+   narrow, so they need their own. size-adjust is Anek's width divided by the other font's, measured on this site's
+   own text. The other two are Anek's 0.9 and 0.2 divided by size-adjust. */
+@font-face {
+  font-family: 'Stand-in Roboto'; font-stretch: 97% 100%;
+  src: local('Roboto');
+  size-adjust: 93%; ascent-override: 97%; descent-override: 21.5%; line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Stand-in Roboto'; font-stretch: 80% 96%; font-weight: 500 700;
+  src: local('Roboto Bold');
+  size-adjust: 82%; ascent-override: 110%; descent-override: 24%; line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Stand-in Arial'; font-stretch: 97% 100%;
+  src: local('Arial'), local('Liberation Sans');
+  size-adjust: 92.5%; ascent-override: 97%; descent-override: 21.5%; line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Stand-in Arial'; font-stretch: 80% 96%; font-weight: 500 700;
+  src: local('Arial Bold'), local('Liberation Sans Bold');
+  size-adjust: 78%; ascent-override: 115%; descent-override: 25.5%; line-gap-override: 0%;
+}
+
+/* Every colour below is written as light then dark. One of --light and --dark is always empty and the other
+   unset, so only one value of each pair counts. light-dark() would do the same, but phones that can't update their
+   browser past 2023 don't have it, and would show no colours at all. */
 :root {
   color-scheme: light dark;
+  --light: initial;
+  --dark: ;
 
-  --surface: light-dark(#ffffff, #15171c);
-  --surface-2: light-dark(#f3f5f8, #1e2128);
-  --ink: light-dark(#16181d, #eceef2);
-  --ink-2: light-dark(#565b66, #a8adb8);
-  --line: light-dark(#dde1e8, #333843);
-  --link: light-dark(#1757ac, #84b9f3);
+  --surface: var(--light, #ffffff) var(--dark, #15171c);
+  --surface-2: var(--light, #f3f5f8) var(--dark, #1e2128);
+  --ink: var(--light, #16181d) var(--dark, #eceef2);
+  --ink-2: var(--light, #565b66) var(--dark, #a8adb8);
+  --line: var(--light, #dde1e8) var(--dark, #333843);
+  --link: var(--light, #1757ac) var(--dark, #84b9f3);
   /* One meaning everywhere: whose hands the money ends up in */
-  --company: light-dark(#257de0, #338ced);
-  --sellers: light-dark(#f47230, #e76624);
+  --company: var(--light, #257de0) var(--dark, #338ced);
+  --sellers: var(--light, #f47230) var(--dark, #e76624);
   /* Only where a chart shows the two boards side by side */
-  --mainboard: light-dark(#6a4ce2, #9887ef);
-  --sme: light-dark(#00b894, #00a888);
+  --mainboard: var(--light, #6a4ce2) var(--dark, #9887ef);
+  --sme: var(--light, #00b894) var(--dark, #00a888);
 
   --page: 70rem;
   --gutter: clamp(1rem, 4vw, 2.5rem);
@@ -37,7 +67,11 @@
   --cell: 0.75rem;
 
   accent-color: var(--company);
-  scrollbar-color: light-dark(#7a808c, #7f8593) transparent;
+  scrollbar-color: var(--light, #7a808c) var(--dark, #7f8593) transparent;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root { --light: ; --dark: initial; }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -48,7 +82,7 @@ fieldset { padding: 0; border: 0; min-inline-size: 0; }
 body {
   background: var(--surface);
   color: var(--ink);
-  font: 400 1.0625rem/1.55 'Anek Latin', system-ui, sans-serif;
+  font: 400 1.0625rem/1.55 'Anek Latin', 'Stand-in Roboto', 'Stand-in Arial', system-ui, sans-serif;
   font-size-adjust: from-font;
   -webkit-text-size-adjust: 100%;
 }
@@ -131,20 +165,9 @@ th[aria-sort] { color: var(--ink); }
 th[aria-sort] button::after { opacity: 1; }
 th[aria-sort='ascending'] button::after { rotate: 180deg; }
 
-/* A row of choices, one of which is on */
-.choices { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.choices label {
-  display: inline-flex; align-items: center; min-block-size: 2.75rem; padding: 0.375rem 1rem; cursor: pointer;
-  border: 1px solid var(--line); border-radius: var(--radius);
-}
-.choices label:hover { border-color: var(--ink-2); }
-.choices label:has(:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.choices label:has(:focus-visible) { outline: 3px solid var(--company); outline-offset: 2px; }
-.choices input { position: absolute; opacity: 0; pointer-events: none; }
-
 .tip {
   position: absolute; inset-block-start: 0; inset-inline-start: 0; z-index: 2; pointer-events: none;
-  inline-size: max-content; max-inline-size: 15rem; padding: 0.5rem 0.75rem; border-radius: var(--radius);
+  inline-size: max-content; max-inline-size: 15rem; padding: 0.5rem 0.75rem; border: 1px solid transparent; border-radius: var(--radius);
   background: var(--ink); color: var(--surface); font-size: 0.9375rem; line-height: 1.35;
 }
 .tip strong { display: block; font-weight: 600; }
@@ -153,6 +176,9 @@ th[aria-sort='ascending'] button::after { rotate: 180deg; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+/* High contrast mode takes background colours away, and these are nothing but background */
 @media (forced-colors: active) {
-  .split, .swatch { forced-color-adjust: none; }
+  .split, .swatch, .bar, thead button::after { forced-color-adjust: none; }
+  .bar.plain { background: CanvasText; }
+  thead button::after { background: ButtonText; }
 }

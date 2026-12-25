@@ -2,14 +2,17 @@
 import Base from '../../layouts/Base.astro';
 import { ipos, meta, years } from '../../lib/data';
 import { month, num } from '../../lib/format';
+import { rows } from '../../lib/rows';
+import { describe } from '../../scripts/screen';
 
 const span = `${month(meta.first)} to ${month(meta.last)}`;
+const [count, sum] = describe(rows);
 const heads: [label: string, key: string, type: 'text' | 'number'][] = [
   ['Company', 'name', 'text'], ['Listed', 'listed', 'text'], ['Raised, ₹\u00a0crore', 'total', 'number'],
   ['To sellers', 'sold', 'number'], ['Subscribed', 'times', 'number'], ['Issue price', 'issue', 'number'],
 ];
 ---
-<Base title={`All ${num(ipos.length)} Indian IPOs, ${span}: filter by size, subscription and seller share`}
+<Base title={`All ${num(ipos.length)} Indian IPOs since ${month(meta.first)}: search and filter`}
   description={`Search and filter every mainboard and SME IPO listed from ${span} by size, how heavily it was subscribed and how much of the money went to selling shareholders. Free CSV download.`}
   trail={[{ name: 'Home', href: '/' }, { name: 'All IPOs', href: '/screener/' }]}>
   <section class="wrap page stack">
@@ -29,7 +32,9 @@ const heads: [label: string, key: string, type: 'text' | 'number'][] = [
       <button type="reset">Clear filters</button>
     </form>
 
-    <p class="found" role="status" data-found>Loading the list…</p>
+    <p class="found" role="status" data-found><strong>{count}</strong>{sum}</p>
+    <p class="quiet"><a href="/data/indian-ipos.csv" download>Download all {num(ipos.length)} IPOs as CSV</a>. Credit SEBI if you publish it. <a href="/methodology/">What’s missing or left out</a>.</p>
+    <p data-loading hidden>Loading the list…</p>
     <noscript><p>The filters need JavaScript. <a href="/year/">Each year’s page</a> lists every IPO without it.</p></noscript>
 
     <div class="table-wrap" role="region" aria-labelledby="all-caption" tabindex="0" data-results hidden>
@@ -43,12 +48,12 @@ const heads: [label: string, key: string, type: 'text' | 'number'][] = [
     </div>
     <button type="button" class="more" data-more hidden>Show more</button>
     <p class="visually-hidden" role="status" data-sorted></p>
-    <p><a href="/data/indian-ipos.csv" download>Download all {num(ipos.length)} IPOs as CSV</a>. Credit SEBI if you publish it. <a href="/methodology/">What’s missing or left out</a>.</p>
   </section>
 </Base>
 
 <style>
-  .page { padding-block: 1.5rem 3rem; --space: 1.25rem; }
+  /* As tall as the screen, so the footer isn't there to be pushed away when the list arrives */
+  .page { padding-block: 1.5rem 3rem; --space: 1.25rem; min-block-size: 100vh; }
   .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem 1rem; }
   .field { display: grid; gap: 0.25rem; }
   .grow { flex: 1 1 13rem; }
@@ -67,9 +72,8 @@ const heads: [label: string, key: string, type: 'text' | 'number'][] = [
 </style>
 
 <script>
-  import { crore, croreCell, date, month, num, rupees, share, times } from '../../lib/format';
-  import { median } from '../../lib/stats';
-  import { NONE, read, type Row, screen, sold, total, write } from '../../scripts/screen';
+  import { croreCell, date, month, rupees, share, times } from '../../lib/format';
+  import { describe, NONE, read, type Row, screen, sold, total, write } from '../../scripts/screen';
   import { compare, type Direction, onSort } from '../../scripts/sort-table';
 
   const PAGE = 100;
@@ -78,6 +82,7 @@ const heads: [label: string, key: string, type: 'text' | 'number'][] = [
   const table = $<HTMLTableElement>('#all');
   const body = table.tBodies[0]!;
   const found = $<HTMLElement>('[data-found]');
+  const loading = $<HTMLElement>('[data-loading]');
   const more = $<HTMLButtonElement>('[data-more]');
   const keys: Record<string, (r: Row) => string | number | undefined> = {
     name: (r) => r[1], listed: (r) => r[3], issue: (r) => r[5], total, sold, times: (r) => r[8] ?? undefined,
@@ -141,12 +146,8 @@ const heads: [label: string, key: string, type: 'text' | 'number'][] = [
     const f = filters();
     shown = screen(rows, f);
     history.replaceState(null, '', location.pathname + write(f));
-    const raised = shown.reduce((t, r) => t + total(r), 0);
-    const sale = shown.reduce((t, r) => t + r[7], 0);
-    const count = el('strong', shown.length === 1 ? '1 IPO' : `${num(shown.length)} IPOs`);
-    found.replaceChildren(count, shown.length === 0
-      ? '. Try a shorter name or fewer filters.'
-      : ` raised ${crore(raised)}. ${share((sale / raised) * 100)} went to selling shareholders.${shown.length > 2 ? ` The typical one was subscribed ${times(median(shown.flatMap((r) => r[8] ?? [])))}.` : ''}`);
+    const [count, sum] = describe(shown);
+    found.replaceChildren(el('strong', count), sum);
     table.closest<HTMLElement>('[data-results]')!.hidden = shown.length === 0;
     order();
   };
@@ -154,14 +155,16 @@ const heads: [label: string, key: string, type: 'text' | 'number'][] = [
   const start = async () => {
     const f = read(new URLSearchParams(location.search));
     for (const [k, v] of Object.entries(f)) (form.elements.namedItem(k) as HTMLInputElement).value = v;
+    loading.hidden = false;
     try {
       const got = await fetch('/data/ipos.json');
       if (!got.ok) throw new Error(String(got.status));
       rows = await got.json();
     } catch {
-      found.textContent = 'The list didn’t load. Check your connection and reload the page.';
+      loading.textContent = 'The list didn’t load. Check your connection and reload the page.';
       return;
     }
+    loading.hidden = true;
     update();
   };
 

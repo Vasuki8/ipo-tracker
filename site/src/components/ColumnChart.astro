@@ -46,7 +46,7 @@ const id = `help-${label.toLowerCase().replace(/[^a-z]+/g, '-').slice(0, 40)}`;
     <div class="cols" aria-hidden="true">
       {columns.map((c) => (
         <div class:list={['col', { part: c.part }]} data-title={c.name} data-lines={JSON.stringify(c.lines)}>
-          {c.parts.filter((p) => p.value > 0).map((p) => <i class={p.kind} style={`block-size:${pc(p.value)}`} />)}
+          {c.parts.filter((p) => p.value > 0).map((p) => <i class={`bar ${p.kind}`} style={`block-size:${pc(p.value)}`} />)}
           {c.tick && <small>{c.tick}</small>}
         </div>
       ))}

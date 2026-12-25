@@ -7,7 +7,7 @@ import { onSale, status, today, when } from '../src/lib/offers';
 import { bySize, claim, median, rank, sellers, setAside, similar, summarise } from '../src/lib/stats';
 import type { Ipo, Offer } from '../src/lib/types';
 import { type Entry, find } from '../src/scripts/find';
-import { type Filters, NONE, read, type Row, screen, write } from '../src/scripts/screen';
+import { describe as sumUp, type Filters, NONE, read, type Row, screen, write } from '../src/scripts/screen';
 import { compare } from '../src/scripts/sort-table';
 
 const ipo = (over: Partial<Ipo> = {}): Ipo => {
@@ -129,6 +129,11 @@ describe('screener', () => {
     expect(read(new URLSearchParams(write(f)))).toEqual(f);
     expect(write(NONE)).toBe('');
     expect(read(new URLSearchParams('board=x&year=19&size=toString&money=<b>'))).toEqual(NONE);
+  });
+  it('sums up what is shown', () => {
+    expect(sumUp(rows)).toEqual(['4 IPOs', ' raised ₹28,447 crore. 99% went to selling shareholders. The typical one was subscribed 10×.']);
+    expect(sumUp(rows.slice(1, 2))).toEqual(['1 IPO', ' raised ₹40 crore. 0% went to selling shareholders.']);
+    expect(sumUp([])).toEqual(['0 IPOs', '. Try a shorter name or fewer filters.']);
   });
   it('sorts blanks last both ways', () => {
     expect([compare(undefined, 1, 'ascending'), compare(undefined, 1, 'descending')]).toEqual([1, 1]);
