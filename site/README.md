@@ -41,10 +41,12 @@ PROSPECTUSES=yes HANDBOOK=yes npm run dev
 - **Leave `HANDBOOK` unset too.** With it, the site has a page of IPOs each year since 1993, from SEBI's Handbook of Statistics. It needs `sebi/history.json`, which `python -m pipeline.sebi_handbook fetch` and then `build` write.
 - SEBI's website policy asks for permission by email before its material is reproduced. The Bulletin itself only asks for credit, which every page gives.
 - Only the private preview updates by itself, once a day, and only its open and upcoming IPOs (`pipeline/update_preview.sh`). The live site will need its own daily job. Listed IPOs need `sebi_bulletin` run once a month.
-- A live build stops unless it is told who readers can write to and who hosts the site: `CONTACT_EMAIL`, `HOST_NAME` and `HOST_PRIVACY_URL`, next to `SITE_URL`. The About and privacy pages show them; other builds show a marked gap instead.
+- A live build stops unless `CONTACT_EMAIL` is set next to `SITE_URL`. The About and privacy pages show the address; other builds show a marked gap instead.
 - The privacy page (`src/pages/privacy.astro`) says there are no cookies, adverts, visitor statistics or files from other companies. Change it, and its date, before adding any of those.
 - **Still missing:** an image for links shared on WhatsApp and elsewhere.
-- The host needs to compress files, answer unknown addresses with `404.html` and status 404, and let browsers keep `/_astro/` and `/fonts/` for a year.
+- **Hosting is Cloudflare's free plan** (Workers static assets), set up in `wrangler.jsonc` and `public/_headers`. In Cloudflare, connect the GitHub repo with root directory `site`, build command `npm run build`, deploy command `npx wrangler@4 deploy`, and `SITE_URL` and `CONTACT_EMAIL` as build variables. Then add the domain to the Worker. Until a domain is added, a deployed copy has no address.
+- In Cloudflare, turn Web Analytics off for the domain (it starts switched on) and leave the bot protection settings off: they can set cookies. `_headers` also makes browsers refuse anything from another company, so adverts or statistics need a change there and on the privacy page.
+- Before launch, open `/cdn-cgi/trace` on the domain with a Jio and an Airtel phone. `colo=BOM` is Mumbai. `SIN`, `LHR` or `CDG` mean Singapore, London or Paris. If it's slow, Amazon CloudFront is the fallback.
 - The name, IPO Facts, is set in `src/config.ts`. Check that the domain and the trademark are free before launch.
 
 ## Where things are

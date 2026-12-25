@@ -1,0 +1,9 @@
+// Cloudflare serves dist/ as plain files. There is no server program.
+{
+  "name": "ipo-facts",
+  "compatibility_date": "2026-12-17",
+  "assets": { "directory": "./dist", "not_found_handling": "404-page" },
+  // Only our own domain: the free workers.dev address would be a second copy of the site, with the account's name in it
+  "workers_dev": false,
+  "preview_urls": false
+}

@@ -21,10 +21,8 @@ const CHANGED = '2026-12-25';
 
     <h2>What our hosting company sees</h2>
     <p>
-      The site runs on computers belonging to {HOST ? HOST.name : <mark>[hosting company]</mark>}. When you open a page, your browser sends them your IP address, the address of the page, the time and what kind of browser you use.
-      They need this to send you the page, and they may keep a record of it to stop attacks and fix faults. {HOST
-        ? <><a href={HOST.privacy}>Their privacy policy</a> says how long.</>
-        : <><mark>[link to their privacy policy]</mark>.</>} We don’t use it to work out who you are.
+      The site runs on computers belonging to {HOST.name}. When you open a page, your browser sends them your IP address, the address of the page, the time and what kind of browser you use.
+      They need this to send you the page, and they may keep a record of it to stop attacks and fix faults. <a href={HOST.privacy}>Their privacy policy</a> explains how they handle it. We don’t use it to work out who you are.
     </p>
     <p>
       The search box and the filters work inside your browser. What you type reaches the hosting company only when it’s part of a page’s address. That happens if you press Enter in the search box without picking a company, or if you reload or share a filtered list.

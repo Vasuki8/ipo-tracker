@@ -11,14 +11,8 @@ export const PROSPECTUSES = process.env.PROSPECTUSES === 'yes';
  * same reason: only SEBI's Bulletin says it may be reproduced. HANDBOOK=yes puts it in.
  */
 export const HANDBOOK = process.env.HANDBOOK === 'yes';
-/**
- * Named on the privacy and About pages: where readers can write, and the company whose computers the site runs on.
- * Until they are set, those pages show a marked gap.
- */
+/** Where readers can write. Until it is set, the About and privacy pages show a marked gap. */
 export const CONTACT = process.env.CONTACT_EMAIL;
-export const HOST = process.env.HOST_NAME && process.env.HOST_PRIVACY_URL
-  ? { name: process.env.HOST_NAME, privacy: process.env.HOST_PRIVACY_URL }
-  : undefined;
-if (INDEXABLE && !(CONTACT && HOST)) {
-  throw new Error('A live site must say who to write to and who hosts it: set CONTACT_EMAIL, HOST_NAME and HOST_PRIVACY_URL as well as SITE_URL.');
-}
+/** Named on the privacy page */
+export const HOST = { name: 'Cloudflare', privacy: 'https://www.cloudflare.com/privacypolicy/' };
+if (INDEXABLE && !CONTACT) throw new Error('A live site must say who to write to: set CONTACT_EMAIL as well as SITE_URL.');
