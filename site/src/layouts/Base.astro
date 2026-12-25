@@ -10,9 +10,11 @@ interface Props {
   description: string;
   /** Pages with too little on them yet to offer to search engines */
   thin?: boolean;
+  /** The page's figures come from SEBI's Handbook too, and say so themselves */
+  handbook?: boolean;
   trail?: { name: string; href: string }[];
 }
-const { title, description, thin = false, trail } = Astro.props;
+const { title, description, thin = false, handbook = false, trail } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const nav = [
   ...(PROSPECTUSES ? [{ name: 'Open and upcoming', href: '/upcoming/' }] : []),
@@ -87,8 +89,8 @@ const speculate = JSON.stringify({
     <footer>
       <div class="wrap stack">
         <p>
-          Source: Securities and Exchange Board of India (SEBI), <a href={meta.editions.at(-1)!.url}>SEBI Bulletin</a>.
-          Covers IPOs listed from {month(meta.first)} to {month(meta.last)}. <a href="/methodology/">Sources, gaps and corrections</a>.
+          Source: Securities and Exchange Board of India (SEBI), {handbook && 'Handbook of Statistics and '}<a href={meta.editions.at(-1)!.url}>SEBI Bulletin</a>.{' '}
+          {handbook ? 'The editions are listed above.' : `Covers IPOs listed from ${month(meta.first)} to ${month(meta.last)}.`} <a href="/methodology/">Sources, gaps and corrections</a>.
         </p>
         <p>This is a record of what was sold and to whom, not advice on what to buy. {SITE_NAME} isn’t connected to SEBI, NSE or BSE.</p>
       </div>

@@ -1,0 +1,126 @@
+---
+/**
+ * Columns over time, with a tooltip for mouse, touch and arrow keys. The numbers must also be on the page as a
+ * table: put it in the "table" slot, or say in `help` where it is.
+ */
+import { ticks } from '../lib/axis';
+import { num } from '../lib/format';
+
+interface Column {
+  name: string;
+  /** Under the column. Leave some out when there are too many to fit. */
+  tick?: string;
+  /** Top part first. `kind` picks the colour. */
+  parts: { value: number; kind: 'company' | 'sold' | 'main' | 'sme' | 'plain' }[];
+  /** What the tooltip says under the name */
+  lines: string[];
+  /** Covers less time than the others, so it is drawn lighter */
+  part?: boolean;
+}
+interface Props {
+  columns: Column[];
+  /** What the chart shows, for screen readers */
+  label: string;
+  /** The axis's top label */
+  top: (value: number) => string;
+  help: string;
+  /** Names for runs of columns, such as years under months */
+  groups?: { name: string; n: number }[];
+}
+const { columns, label, top, help, groups } = Astro.props;
+const sum = (c: Column) => c.parts.reduce((t, p) => t + p.value, 0);
+const scale = ticks(Math.max(...columns.map(sum)));
+const max = scale.at(-1)!;
+const pc = (x: number) => `${((x / max) * 100).toFixed(2)}%`;
+const id = `help-${label.toLowerCase().replace(/[^a-z]+/g, '-').slice(0, 40)}`;
+---
+<figure class="stack" data-columns>
+  <figcaption class="head">
+    <h2><slot name="title" /></h2>
+    <slot name="key" />
+  </figcaption>
+  <div class="chart" tabindex="0" role="group" aria-describedby={id} aria-label={label}>
+    <div class="grid" aria-hidden="true">
+      {scale.map((t) => <span style={`inset-block-end:${pc(t)}`}><b>{t === max ? top(t) : num(t)}</b></span>)}
+    </div>
+    <div class="cols" aria-hidden="true">
+      {columns.map((c) => (
+        <div class:list={['col', { part: c.part }]} data-title={c.name} data-lines={JSON.stringify(c.lines)}>
+          {c.parts.filter((p) => p.value > 0).map((p) => <i class={p.kind} style={`block-size:${pc(p.value)}`} />)}
+          {c.tick && <small>{c.tick}</small>}
+        </div>
+      ))}
+    </div>
+    <div class="tip" role="status" hidden></div>
+  </div>
+  {groups && <div class="groups" aria-hidden="true">{groups.map((g) => <span style={`flex:${g.n}`}>{g.name}</span>)}</div>}
+  <p {id} class="visually-hidden">{help}</p>
+  <slot name="table" />
+</figure>
+
+<style>
+  .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.5rem 2rem; }
+  .chart { position: relative; block-size: clamp(15rem, 34vw, 22rem); margin-block-start: 2rem; padding-block-end: 1.75rem; }
+  .grid { position: absolute; inset: 0 0 1.75rem; }
+  .grid span { position: absolute; inset-inline: 0; border-block-end: 1px solid var(--line); }
+  .grid span:first-child { border-color: var(--ink-2); }
+  .grid b { position: absolute; inset-block-end: 0.125rem; inset-inline-start: 0; font-weight: 400; font-size: 0.875rem; line-height: 1.2; color: var(--ink-2); }
+  .grid span:first-child b { display: none; }
+  .cols { position: absolute; inset: 0 0 1.75rem; margin-inline-start: 3.25rem; display: flex; }
+  .col { position: relative; flex: 1; min-inline-size: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; }
+  .col i { display: block; inline-size: min(70%, 1.5rem); min-block-size: 1px; flex: none; }
+  .col i:first-child { border-radius: 4px 4px 0 0; }
+  .col.part i { opacity: 0.5; }
+  .company { background: var(--company); }
+  .sold { background: var(--sellers); }
+  .main { background: var(--mainboard); }
+  .sme { background: var(--sme); }
+  .plain { background: var(--ink-2); }
+  .col small { position: absolute; inset-block-start: calc(100% + 0.25rem); font-size: 0.875rem; line-height: 1.4; white-space: nowrap; color: var(--ink-2); }
+  .col.on::before { content: ''; position: absolute; inset: 0; background: var(--ink); opacity: 0.08; }
+  .groups { display: flex; margin-inline-start: 3.25rem; font-size: 1rem; --space: 0.125rem; }
+  .groups span { padding-block-start: 0.25rem; border-block-start: 1px solid var(--ink-2); margin-inline: 2px; text-align: center; }
+  .tip :global(span) { display: block; }
+</style>
+
+<script>
+  for (const figure of document.querySelectorAll<HTMLElement>('[data-columns]')) {
+    const chart = figure.querySelector<HTMLElement>('.chart')!;
+    const tip = figure.querySelector<HTMLElement>('.tip')!;
+    const cols = [...figure.querySelectorAll<HTMLElement>('.col')];
+    let at = -1;
+    const show = (i: number) => {
+      if (i === at && !tip.hidden) return;
+      cols[at]?.classList.remove('on');
+      at = i;
+      const col = cols[i]!;
+      col.classList.add('on');
+      const title = document.createElement('strong');
+      title.textContent = col.dataset.title!;
+      tip.replaceChildren(title, ...(JSON.parse(col.dataset.lines!) as string[]).map((l) => Object.assign(document.createElement('span'), { textContent: l })));
+      tip.hidden = false;
+      const [box, c] = [chart.getBoundingClientRect(), col.getBoundingClientRect()];
+      const middle = c.left - box.left + c.width / 2;
+      const right = middle + 12 + tip.offsetWidth <= box.width;
+      const x = right ? middle + c.width / 2 + 4 : middle - c.width / 2 - 4 - tip.offsetWidth;
+      tip.style.translate = `${Math.min(Math.max(0, x), box.width - tip.offsetWidth)}px 0`;
+    };
+    const hide = () => { cols[at]?.classList.remove('on'); tip.hidden = true; };
+    const nearest = (x: number) => {
+      const first = cols[0]!.getBoundingClientRect();
+      return Math.min(cols.length - 1, Math.max(0, Math.floor((x - first.left) / first.width)));
+    };
+    chart.addEventListener('pointermove', (ev) => show(nearest(ev.clientX)));
+    chart.addEventListener('pointerdown', (ev) => show(nearest(ev.clientX)));
+    chart.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') hide(); });
+    chart.addEventListener('blur', hide);
+    chart.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') return hide();
+      const start = at < 0 ? cols.length : at;
+      const to = { ArrowLeft: start - 1, ArrowRight: Math.min(start + 1, cols.length - 1), Home: 0, End: cols.length - 1 }[ev.key];
+      if (to === undefined) return;
+      ev.preventDefault();
+      show(Math.max(0, to));
+    });
+  }
+</script>

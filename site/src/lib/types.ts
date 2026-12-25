@@ -54,3 +54,19 @@ export interface Offers { checked: string; offers: Offer[] }
 
 /** First and last listing month, and where each month came from. */
 export interface Meta { first: string; last: string; editions: { month: string; url: string }[] }
+
+export interface Count { n: number; raised: number }
+/** IPOs in one financial year, April to March. `fy` is the year it starts in. */
+export interface YearOfIpos {
+  fy: number;
+  all: Count;
+  /** From 2012-13, when the SME platforms opened */
+  mainboard?: Count;
+  sme?: Count;
+  /** The Handbook edition. Missing for years added up from our own list of IPOs. */
+  source?: string;
+  /** Set when some months aren't out yet: the ones we have, e.g. ['2026-04', '2026-11'] */
+  only?: [string, string];
+}
+/** As pipeline/sebi_handbook.py writes it */
+export interface History { years: YearOfIpos[]; sources: Record<string, { name: string; url: string }> }

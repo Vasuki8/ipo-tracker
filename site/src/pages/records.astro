@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import IpoTable from '../components/IpoTable.astro';
 import type { Ipo } from '../lib/types';
+import { HANDBOOK } from '../config';
 import { mainboard, meta, sme } from '../lib/data';
 import { band, crore, month, num, plural, times } from '../lib/format';
 import { bySize, claim, summarise } from '../lib/stats';
@@ -37,7 +38,7 @@ const span = `${month(meta.first)} to ${month(meta.last)}`;
       <a href={`/ipo/${first.slug}/`}>{first.name}</a> is the largest, at {crore(first.total)}. The most heavily subscribed mainboard IPO
       is <a href={`/ipo/${main.most[0]!.slug}/`}>{main.most[0]!.name}</a>, with bids for {times(main.most[0]!.times).slice(0, -1)} times its shares.
     </p>
-    <p>These cover the {num(mainboard.length)} mainboard and {num(sme.length)} SME IPOs listed from {span}. Earlier IPOs aren’t here yet, so these aren’t all-time records.</p>
+    <p>These cover the {num(mainboard.length)} mainboard and {num(sme.length)} SME IPOs listed from {span}. Earlier IPOs aren’t here yet, so these aren’t all-time records.{HANDBOOK && <> <a href="/history/">The number of IPOs each year</a> goes back to 1993.</>}</p>
 
     {boards.map((b) => (
       <>

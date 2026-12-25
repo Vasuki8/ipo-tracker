@@ -1,0 +1,8 @@
+---
+import HistoryPage from '../../components/HistoryPage.astro';
+import { HANDBOOK } from '../../config';
+
+// Written this way so that the page doesn't exist at all in a build without the Handbook's figures.
+export const getStaticPaths = () => (HANDBOOK ? [{ params: { none: undefined } }] : []);
+---
+<HistoryPage />

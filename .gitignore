@@ -13,3 +13,5 @@ site/data/
 # Built by pipeline/sebi_offers.py from prospectuses on SEBI's site. Out of date within days, and SEBI asks
 # for permission by email before its website's material is reproduced (its Bulletin only asks for credit).
 site/sebi/offers.json
+# Built by pipeline/sebi_handbook.py from SEBI's Handbook of Statistics. The same website terms apply.
+site/sebi/history.json

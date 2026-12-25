@@ -13,6 +13,7 @@ See `docs/data-test-findings.md` for what was tested and what was found.
 |---|---|---|
 | `sebi_bulletin.py` | The company-wise table in SEBI's monthly Bulletin (Excel) | Listed IPOs, mainboard and SME: listing date, issue price, money to the company and to selling shareholders, times subscribed, and shares for each kind of investor. Out about 3 to 8 weeks after listing. |
 | `sebi_rules.py` | SEBI's list of regulations | Whether SEBI has amended its rules for public issues since the website's guides were checked. |
+| `sebi_handbook.py` | Five editions of SEBI's Handbook of Statistics (PDF and Excel) | IPOs and money raised in each financial year since 1993-94. Run once: past years don't change. |
 | `sebi_offers.py` | The newest prospectuses on SEBI's site (PDF) | Open and upcoming mainboard IPOs: dates, size, lead managers, registrar. No price band or lot size, which these documents leave blank. |
 
 ```bash
@@ -29,7 +30,7 @@ python -m pipeline.sebi_offers fetch
 python -m pipeline.sebi_offers build
 ```
 
-`update_preview.sh` does the daily part in one go from a clean checkout, then builds the site and packages the private preview in `site/preview/`. It needs `data/filings.json` from the current preview, which records what every prospectus so far said. SEBI's list only goes back about a month, so without that file older open IPOs would be lost, and with it only new prospectuses are downloaded.
+`update_preview.sh` does the daily part in one go from a clean checkout, then builds the site and packages the private preview in `site/preview/`. It needs `data/filings.json` and `data/history.json` from the current preview. The first records what every prospectus so far said, and the second holds the yearly totals, which aren't in git. SEBI's list only goes back about a month, so without the first file older open IPOs would be lost, and with it only new prospectuses are downloaded.
 
 `build` writes to `site/sebi/`. It checks that the parts of each row agree, blanks the ones that don't, and prints every row that needs a look. It stops if a month is missing or if a month the site already has would be lost. Corrections and misspelt names go in `sebi_known_issues.json`.
 

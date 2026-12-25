@@ -6,7 +6,8 @@ Decisions from the first brainstorm (Dec 2026). Change this file when a decision
 The site uses SEBI's records only, and no NSE or BSE data.
 
 - **The angle:** who gets the money. How much of each IPO goes to the company, and how much to shareholders who are selling.
-- **Pages:** open and upcoming IPOs, a page per IPO, who gets the money by size of IPO, a page per year, a filterable list, sources and gaps.
+- **Pages:** open and upcoming IPOs, a page per IPO, who gets the money by size of IPO, a page per year, IPOs each year since 1993, records, guides, a filterable list, sources and gaps.
+- **Waiting for SEBI's permission, so only in the private preview:** open and upcoming IPOs, and IPOs each year since 1993. They come from SEBI's prospectus pages and its Handbook of Statistics. Only its Bulletin says it may be reproduced.
 - **On hold until prices are licensed:** class reports, the when-to-buy study, the report card, and any return after listing.
 - **Not available from SEBI:** live subscription, price band and lot size of open IPOs, upcoming SME IPOs.
 - **Next:** Bulletins before December 2024, a daily refresh, lead manager pages.

@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import YearTable from '../../components/YearTable.astro';
+import { HANDBOOK } from '../../config';
 import { ipos, meta } from '../../lib/data';
 import { month, num } from '../../lib/format';
 const span = `${month(meta.first)} to ${month(meta.last)}`;
@@ -10,7 +11,9 @@ const span = `${month(meta.first)} to ${month(meta.last)}`;
   trail={[{ name: 'Home', href: '/' }, { name: 'By year', href: '/year/' }]}>
   <section class="wrap page stack">
     <h1>IPOs by year</h1>
-    <p class="lede">{num(ipos.length)} companies listed from {span}. Earlier years are in SEBI’s older Bulletins and aren’t here yet.</p>
+    <p class="lede">{num(ipos.length)} companies listed from {span}. {HANDBOOK
+      ? <>For earlier years we have only totals: <a href="/history/">IPOs each year since 1993</a>.</>
+      : 'Earlier years are in SEBI’s older Bulletins and aren’t here yet.'}</p>
     <YearTable />
   </section>
 </Base>

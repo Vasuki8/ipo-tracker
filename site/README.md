@@ -29,7 +29,7 @@ python -m pipeline.sebi_offers build
 Then, from this folder:
 
 ```bash
-PROSPECTUSES=yes npm run dev
+PROSPECTUSES=yes HANDBOOK=yes npm run dev
 ```
 
 `npm run build` writes the site to `dist/`, `npm run check` checks types and `npm test` runs the unit tests.
@@ -38,6 +38,7 @@ PROSPECTUSES=yes npm run dev
 
 - **It's hidden from search engines until you set `SITE_URL`** (for example `SITE_URL=https://your-domain.in npm run build`). Without it, every page says `noindex` and `robots.txt` blocks everything.
 - **Leave `PROSPECTUSES` unset until SEBI agrees.** With it, the site also has the open and upcoming page and a page for each IPO that hasn't listed yet.
+- **Leave `HANDBOOK` unset too.** With it, the site has a page of IPOs each year since 1993, from SEBI's Handbook of Statistics. It needs `sebi/history.json`, which `python -m pipeline.sebi_handbook fetch` and then `build` write.
 - SEBI's website policy asks for permission by email before its material is reproduced. The Bulletin itself only asks for credit, which every page gives.
 - Only the private preview updates by itself, once a day, and only its open and upcoming IPOs (`pipeline/update_preview.sh`). The live site will need its own daily job. Listed IPOs need `sebi_bulletin` run once a month.
 - The name, IPO Facts, is set in `src/config.ts`. Check that the domain and the trademark are free before launch.
@@ -45,7 +46,7 @@ PROSPECTUSES=yes npm run dev
 ## Where things are
 
 - `src/lib/stats.ts` works out every total, median and percentage. `claim()` stops the build if the data no longer supports a sentence written on a page, so headlines can't go stale unnoticed.
-- Blue is money to the company, orange is money to selling shareholders, everywhere on the site. Orange is faint against white, so a number or a table always goes with it.
+- Blue is money to the company, orange is money to selling shareholders, everywhere on the site. Orange is faint against white, so a number or a table always goes with it. The mainboard and SME have their own two colours, used only on the page of IPOs each year since 1993.
 - `src/pages/guides/` explains the terms. SEBI's rules in it were checked by hand on the date in `src/lib/rules.json`. **SEBI's board approved new SME rules on 22 December 2026 that weren't in force on that date.** `python -m pipeline.sebi_rules check` says when SEBI has amended them. Then compare all three guides with the new text and update `rules.json`.
 - `src/lib/offers.ts` works out from India's date which IPOs are open, coming up or closed. `src/scripts/offers.ts` does it again in the reader's browser, so a page built yesterday still groups them correctly.
 - Dates are kept as `YYYY-MM-DD` text and compared as text. They are calendar dates, not moments in time.

@@ -1,7 +1,7 @@
 ---
 /** Money raised by mainboard IPOs each month, split between the companies and the shareholders who sold. */
+import ColumnChart from './ColumnChart.astro';
 import { mainboard, months } from '../lib/data';
-import { ticks } from '../lib/axis';
 import { crore, croreCell, month, monthShort, num, plural } from '../lib/format';
 import { summarise } from '../lib/stats';
 
@@ -11,39 +11,24 @@ const rows = months.map((m) => {
   const s = summarise(ipos);
   return { m, n: ipos.length, fresh: s.fresh, ofs: s.ofs, raised: s.raised, top };
 });
-const scale = ticks(Math.max(...rows.map((r) => r.raised)));
-const max = scale.at(-1)!;
-const pc = (x: number) => `${((x / max) * 100).toFixed(2)}%`;
 const peak = rows.reduce((a, b) => (b.raised > a.raised ? b : a));
-const years = [...new Set(months.map((m) => m.slice(0, 4)))].map((y) => ({ y, n: months.filter((m) => m.startsWith(y)).length }));
-const tip = (r: (typeof rows)[number]) => (r.n
+const years = [...new Set(months.map((m) => m.slice(0, 4)))].map((y) => ({ name: y, n: months.filter((m) => m.startsWith(y)).length }));
+const lines = (r: (typeof rows)[number]) => (r.n
   ? [plural(r.n, 'IPO'), `To companies: ${crore(r.fresh)}`, `To sellers: ${crore(r.ofs)}`, r.n > 1 ? `Largest: ${r.top!.name}` : r.top!.name]
   : ['No mainboard IPO listed']);
 ---
-<figure class="stack" data-months>
-  <figcaption class="head">
-    <h2><slot name="title" /></h2>
-    <p class="key"><span><i class="swatch"></i>To the companies</span><span><i class="swatch sold"></i>To selling shareholders</span></p>
-  </figcaption>
-  <div class="chart" tabindex="0" role="group" aria-describedby="months-help"
-    aria-label={`Money raised by mainboard IPOs each month, ${month(months[0]!)} to ${month(months.at(-1)!)}. The highest was ${month(peak.m)}, ${crore(peak.raised)}.`}>
-    <div class="grid" aria-hidden="true">
-      {scale.map((t) => <span style={`inset-block-end:${pc(t)}`}><b>{t === max ? `₹${num(t)} crore` : num(t)}</b></span>)}
-    </div>
-    <div class="cols" aria-hidden="true">
-      {rows.map((r) => (
-        <div class="col" data-title={month(r.m)} data-lines={JSON.stringify(tip(r))}>
-          {r.ofs > 0 && <i class="sold" style={`block-size:${pc(r.ofs)}`} />}
-          {r.fresh > 0 && <i style={`block-size:${pc(r.fresh)}`} />}
-          <small>{monthShort(r.m).slice(0, 1)}</small>
-        </div>
-      ))}
-    </div>
-    <div class="tip" role="status" hidden></div>
-  </div>
-  <div class="years" aria-hidden="true">{years.map((y) => <span style={`flex:${y.n}`}>{y.y}</span>)}</div>
-  <p id="months-help" class="visually-hidden">Use the left and right arrow keys to read each month, or open the table below.</p>
-  <details>
+<ColumnChart
+  label={`Money raised by mainboard IPOs each month, ${month(months[0]!)} to ${month(months.at(-1)!)}. The highest was ${month(peak.m)}, ${crore(peak.raised)}.`}
+  help="Use the left and right arrow keys to read each month, or open the table below."
+  top={(t) => `₹${num(t)} crore`}
+  groups={years}
+  columns={rows.map((r) => ({
+    name: month(r.m), tick: monthShort(r.m).slice(0, 1), lines: lines(r),
+    parts: [{ value: r.ofs, kind: 'sold' }, { value: r.fresh, kind: 'company' }],
+  }))}>
+  <slot name="title" slot="title" />
+  <p class="key" slot="key"><span><i class="swatch"></i>To the companies</span><span><i class="swatch sold"></i>To selling shareholders</span></p>
+  <details slot="table">
     <summary>Show these numbers as a table</summary>
     <div class="table-wrap" role="region" aria-labelledby="months-caption" tabindex="0">
       <table style="--table-min:34rem">
@@ -57,68 +42,9 @@ const tip = (r: (typeof rows)[number]) => (r.n
       </table>
     </div>
   </details>
-</figure>
+</ColumnChart>
 
 <style>
-  .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.5rem 2rem; }
-  .chart { position: relative; block-size: clamp(15rem, 34vw, 22rem); margin-block-start: 2rem; padding-block-end: 1.75rem; }
-  .grid { position: absolute; inset: 0 0 1.75rem; }
-  .grid span { position: absolute; inset-inline: 0; border-block-end: 1px solid var(--line); }
-  .grid span:first-child { border-color: var(--ink-2); }
-  .grid b { position: absolute; inset-block-end: 0.125rem; inset-inline-start: 0; font-weight: 400; font-size: 0.875rem; line-height: 1.2; color: var(--ink-2); }
-  .grid span:first-child b { display: none; }
-  .cols { position: absolute; inset: 0 0 1.75rem; margin-inline-start: 3.25rem; display: flex; }
-  .col { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; }
-  .col i { display: block; inline-size: min(70%, 1.5rem); min-block-size: 1px; background: var(--company); flex: none; }
-  .col i.sold { background: var(--sellers); }
-  .col i:first-child { border-radius: 4px 4px 0 0; }
-  .col small { position: absolute; inset-block-start: calc(100% + 0.25rem); font-size: 0.875rem; line-height: 1.4; color: var(--ink-2); }
-  .col.on::before { content: ''; position: absolute; inset: 0; background: var(--ink); opacity: 0.08; }
-  .years { display: flex; margin-inline-start: 3.25rem; font-size: 1rem; --space: 0.125rem; }
-  .years span { padding-block-start: 0.25rem; border-block-start: 1px solid var(--ink-2); margin-inline: 2px; text-align: center; }
   summary { min-block-size: 2.75rem; padding-block: 0.625rem; cursor: pointer; color: var(--link); inline-size: fit-content; }
   details .table-wrap { max-inline-size: 48rem; }
-  .tip :global(span) { display: block; }
 </style>
-
-<script>
-  for (const figure of document.querySelectorAll<HTMLElement>('[data-months]')) {
-    const chart = figure.querySelector<HTMLElement>('.chart')!;
-    const tip = figure.querySelector<HTMLElement>('.tip')!;
-    const cols = [...figure.querySelectorAll<HTMLElement>('.col')];
-    let at = -1;
-    const show = (i: number) => {
-      if (i === at && !tip.hidden) return;
-      cols[at]?.classList.remove('on');
-      at = i;
-      const col = cols[i]!;
-      col.classList.add('on');
-      const title = document.createElement('strong');
-      title.textContent = col.dataset.title!;
-      tip.replaceChildren(title, ...(JSON.parse(col.dataset.lines!) as string[]).map((l) => Object.assign(document.createElement('span'), { textContent: l })));
-      tip.hidden = false;
-      const [box, c] = [chart.getBoundingClientRect(), col.getBoundingClientRect()];
-      const middle = c.left - box.left + c.width / 2;
-      const right = middle + 12 + tip.offsetWidth <= box.width;
-      const x = right ? middle + c.width / 2 + 4 : middle - c.width / 2 - 4 - tip.offsetWidth;
-      tip.style.translate = `${Math.min(Math.max(0, x), box.width - tip.offsetWidth)}px 0`;
-    };
-    const hide = () => { cols[at]?.classList.remove('on'); tip.hidden = true; };
-    const nearest = (x: number) => {
-      const first = cols[0]!.getBoundingClientRect();
-      return Math.min(cols.length - 1, Math.max(0, Math.floor((x - first.left) / first.width)));
-    };
-    chart.addEventListener('pointermove', (ev) => show(nearest(ev.clientX)));
-    chart.addEventListener('pointerdown', (ev) => show(nearest(ev.clientX)));
-    chart.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') hide(); });
-    chart.addEventListener('blur', hide);
-    chart.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape') return hide();
-      const start = at < 0 ? cols.length : at;
-      const to = { ArrowLeft: start - 1, ArrowRight: Math.min(start + 1, cols.length - 1), Home: 0, End: cols.length - 1 }[ev.key];
-      if (to === undefined) return;
-      ev.preventDefault();
-      show(Math.max(0, to));
-    });
-  }
-</script>

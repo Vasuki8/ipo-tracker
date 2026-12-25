@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ticks } from '../src/lib/axis';
 import { csv } from '../src/lib/csv';
 import { band, crore, date, dayMonth, list, month, ordinal, rupees, share, times } from '../src/lib/format';
+import { allYears, countYear, fyName, fyOf } from '../src/lib/history';
 import { onSale, status, today, when } from '../src/lib/offers';
 import { bySize, claim, median, rank, sellers, setAside, similar, summarise } from '../src/lib/stats';
 import type { Ipo, Offer } from '../src/lib/types';
@@ -13,6 +14,21 @@ const ipo = (over: Partial<Ipo> = {}): Ipo => {
   const d = { slug: 'a', name: 'A', listed: '2026-10-28', board: 'Mainboard', issue: 100, face: 10, fresh: 60, ofs: 40, total: 100, times: 5, source: 'https://example.test/', ...over } as Ipo;
   return { ...d, total: over.total ?? d.fresh + d.ofs };
 };
+
+describe('financial years', () => {
+  it('starts in April', () => {
+    expect([fyOf('2026-03-31'), fyOf('2026-04-01'), fyOf('2026-12')]).toEqual([2025, 2026, 2026]);
+    expect([fyName(1995), fyName(1999), fyName(2008), fyName(2025)]).toEqual(['1995–96', '1999–2000', '2008–09', '2025–26']);
+  });
+  it('adds later years to the Handbook’s and says when one is not over', () => {
+    const list = [ipo({ listed: '2026-03-31' }), ipo({ listed: '2026-04-01' }), ipo({ listed: '2026-05-02', board: 'SME', fresh: 5, ofs: 0 })];
+    const old = { fy: 2025, all: { n: 9, raised: 900 }, source: '2025' };
+    const all = allYears([old], list, ['2026-02', '2026-03', '2026-04', '2026-05']);
+    expect(all).toEqual([old, { fy: 2026, all: { n: 2, raised: 105 }, mainboard: { n: 1, raised: 100 }, sme: { n: 1, raised: 5 }, only: ['2026-04', '2026-05'] }]);
+    const months = Array.from({ length: 12 }, (_, i) => `${2026 + Number(i > 8)}-${String(((i + 3) % 12) + 1).padStart(2, '0')}`);
+    expect(countYear(2026, list, months).only).toBeUndefined();
+  });
+});
 
 describe('stats', () => {
   it('takes the middle value, or the mean of the middle two', () => {

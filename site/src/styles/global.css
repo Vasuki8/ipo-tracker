@@ -27,6 +27,9 @@
   /* One meaning everywhere: whose hands the money ends up in */
   --company: light-dark(#257de0, #338ced);
   --sellers: light-dark(#f47230, #e76624);
+  /* Only where a chart shows the two boards side by side */
+  --mainboard: light-dark(#6a4ce2, #9887ef);
+  --sme: light-dark(#00b894, #00a888);
 
   --page: 70rem;
   --gutter: clamp(1rem, 4vw, 2.5rem);
@@ -92,6 +95,8 @@ main > .section { border-block-start: 1px solid var(--line); }
 }
 .swatch { display: inline-block; inline-size: 0.75rem; block-size: 0.75rem; margin-inline-end: 0.4em; border-radius: 3px; vertical-align: -0.05em; background: var(--company); }
 .swatch.sold { background: var(--sellers); }
+.swatch.main { background: var(--mainboard); }
+.swatch.sme { background: var(--sme); }
 .key { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; font-size: 1rem; color: var(--ink-2); }
 
 /* Tables */

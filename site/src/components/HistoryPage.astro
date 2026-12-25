@@ -1,0 +1,160 @@
+---
+import Base from '../layouts/Base.astro';
+import ColumnChart from './ColumnChart.astro';
+import { history, ipos, meta, months } from '../lib/data';
+import { crore, croreCell, month, num, plural, share } from '../lib/format';
+import { allYears, countYear, fyName } from '../lib/history';
+import { claim } from '../lib/stats';
+
+const rows = allYears(history.years, ipos, months);
+const whole = rows.filter((r) => !r.only);
+const year = (fy: number) => rows.find((r) => r.fy === fy)!;
+const [first, latest, current] = [rows[0]!, whole.at(-1)!, rows.find((r) => r.only)];
+const span = current?.only && `${month(current.only[0]).replace(/ \d+$/, '')} to ${month(current.only[1])}`;
+const peak = whole.reduce((a, b) => (b.all.n > a.all.n ? b : a));
+const richest = whole.reduce((a, b) => (b.all.raised > a.all.raised ? b : a));
+const since = [...whole].reverse().find((r) => r !== latest && r.all.n >= latest.all.n)!;
+const each = (c: { n: number; raised: number }) => c.raised / c.n;
+const [early, low] = [year(1997), year(2002)];
+
+claim(whole.every((r) => r.fy <= peak.fy || r.all.n < 0.6 * peak.all.n), 'No year since has come close.');
+claim(richest === latest, 'They raised far more');
+claim(latest.sme!.n > 2 * latest.mainboard!.n && latest.sme!.raised < 0.1 * latest.all.raised, 'Most IPOs are SME again, for little of the money');
+claim(each(latest.sme!) > 3 * each(peak.all), 'Even the average SME IPO is now several times larger');
+claim(low.all.n === Math.min(...whole.map((r) => r.all.n)), 'the fewest in any year here');
+// The one full year in both of SEBI's publications
+const [book, ours] = [history.years.find((r) => r.fy === 2025)!, countYear(2025, ipos, months)];
+claim(!ours.only && book.mainboard!.n === ours.mainboard!.n && book.sme!.n === ours.sme!.n && Math.abs(book.all.raised - ours.all.raised) < 10,
+  'SEBI’s Handbook and its monthly Bulletins agree on 2025–26');
+
+const tick = (fy: number) => (fy % 5 === 0 ? String(fy) : undefined);
+const name = (r: (typeof rows)[number]) => fyName(r.fy) + (r.only ? ', so far' : '');
+const boards = (r: (typeof rows)[number]) => (r.sme ? [`Mainboard: ${num(r.mainboard!.n)}`, `SME: ${num(r.sme.n)}`] : []);
+const [a, z] = [fyName(first.fy), fyName(rows.at(-1)!.fy)];
+---
+<Base title={`How many IPOs India has had each year since ${a}`}
+  description={`The number of IPOs in India and the money they raised in every financial year from ${a} to ${z}, from SEBI’s figures. The peak was ${num(peak.all.n)} IPOs in ${fyName(peak.fy)}.`}
+  handbook
+  trail={[{ name: 'Home', href: '/' }, { name: 'By year', href: '/year/' }, { name: `Since ${first.fy}`, href: '/history/' }]}>
+  <article class="wrap page">
+    <h1>India had {num(peak.all.n)} IPOs in {fyName(peak.fy)}. No year since has come close.</h1>
+    <p class="lede">
+      In {fyName(latest.fy)} there were {num(latest.all.n)}, the most since {fyName(since.fy)}. They raised far
+      more: {crore(latest.all.raised)}, against {crore(peak.all.raised)} in {fyName(peak.fy)}. These rupees aren’t adjusted for inflation.
+      {current && <> So far in {fyName(current.fy)}, {num(current.all.n)} IPOs have raised {crore(current.all.raised)} ({span}).</>}
+    </p>
+
+    <section>
+      <ColumnChart
+        label={`IPOs in India each financial year, ${a} to ${z}. The most was ${num(peak.all.n)} in ${fyName(peak.fy)}, and the fewest ${num(low.all.n)} in ${fyName(low.fy)}.`}
+        help="Use the left and right arrow keys to read each year, or use the table further down."
+        top={(t) => `${num(t)} IPOs`}
+        columns={rows.map((r) => ({
+          name: name(r), tick: tick(r.fy), part: !!r.only, lines: [plural(r.all.n, 'IPO'), ...boards(r)],
+          parts: r.sme ? [{ value: r.sme.n, kind: 'sme' }, { value: r.mainboard!.n, kind: 'main' }] : [{ value: r.all.n, kind: 'main' }],
+        }))}>
+        <Fragment slot="title">IPOs each year</Fragment>
+        <p class="key" slot="key"><span><i class="swatch main"></i>Mainboard, and all IPOs before 2012</span><span><i class="swatch sme"></i>SME platforms</span></p>
+      </ColumnChart>
+    </section>
+
+    <section>
+      <ColumnChart
+        label={`Money raised by IPOs in India each financial year, ${a} to ${z}. The most was ${crore(richest.all.raised)} in ${fyName(richest.fy)}.`}
+        help="Use the left and right arrow keys to read each year, or use the table below."
+        top={(t) => `₹${num(t)} crore`}
+        columns={rows.map((r) => ({
+          name: name(r), tick: tick(r.fy), part: !!r.only, parts: [{ value: r.all.raised, kind: 'plain' }],
+          lines: [crore(r.all.raised), `Average per IPO: ${crore(each(r.all))}`],
+        }))}>
+        <Fragment slot="title">Money raised each year</Fragment>
+      </ColumnChart>
+      {current && <p class="quiet note">Years start in April, so “2005” is April 2005 to March 2006. The last column is lighter because it covers {span} only.</p>}
+    </section>
+
+    <section class="stack">
+      <h2>Why the 1990s boom ended</h2>
+      <p>
+        In 1996 SEBI ruled that a company could sell shares to the public only if it had paid dividends in three of the last five years.
+        A company without that record needed a bank or public financial institution to appraise its project and put money into it.
+      </p>
+      <p>
+        IPOs fell from {num(peak.all.n)} to {num(year(1996).all.n)} in the next year. SEBI’s <a href="https://www.sebi.gov.in/sebi_data/commondocs/pt2a2_h.html">annual report</a> said
+        this was “largely as a result of the stricter eligibility criteria”. By {fyName(early.fy)} there were only {num(early.all.n)}, and
+        in {fyName(low.fy)} just {num(low.all.n)}, the fewest in any year here.
+      </p>
+    </section>
+
+    <section class="stack">
+      <h2>Small companies are back, but most of the money isn’t theirs</h2>
+      <p>
+        NSE and BSE opened platforms for small companies in 2012. In {fyName(latest.fy)} they had {num(latest.sme!.n)} of the {num(latest.all.n)} IPOs
+        and {share((latest.sme!.raised / latest.all.raised) * 100)} of the money. <a href="/guides/mainboard-and-sme/">How SME IPOs differ</a>.
+      </p>
+      <p>
+        The average IPO of {fyName(peak.fy)} raised {crore(each(peak.all))}. In {fyName(latest.fy)} the average was {crore(each(latest.sme!))} for
+        an SME IPO and {crore(each(latest.mainboard!))} on the mainboard, before allowing for inflation.
+      </p>
+    </section>
+
+    <section class="stack">
+      <h2>Every year</h2>
+      <div class="table-wrap" role="region" aria-labelledby="history-caption" tabindex="0">
+        <table style="--table-min:46rem">
+          <caption id="history-caption">Money is in ₹ crore, not adjusted for inflation. Years run from April to March.</caption>
+          <thead>
+            <tr><th scope="col" rowspan="2">Year</th><th scope="colgroup" colspan="3">All IPOs</th><th scope="colgroup" colspan="2">Mainboard</th><th scope="colgroup" colspan="2">SME</th></tr>
+            <tr><th scope="col">IPOs</th><th scope="col">Raised</th><th scope="col">Average</th><th scope="col">IPOs</th><th scope="col">Raised</th><th scope="col">IPOs</th><th scope="col">Raised</th></tr>
+          </thead>
+          <tbody>
+            {[...rows].reverse().map((r) => (
+              <tr>
+                <th scope="row">{fyName(r.fy)}{r.only && <small>{span} only</small>}</th>
+                <td>{num(r.all.n)}</td><td>{croreCell(r.all.raised)}</td><td>{croreCell(each(r.all))}</td>
+                {[r.mainboard, r.sme].map((c) => <><td class="pair-start">{c ? num(c.n) : '–'}</td><td>{c ? croreCell(c.raised) : '–'}</td></>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="stack notes">
+      <h2>How far to trust these figures</h2>
+      <p>No single SEBI publication covers all these years, and its editions disagree in places. These are the choices we made.</p>
+      <ul>
+        <li><strong>Dates:</strong> from 2013–14, an IPO counts in the year it listed. SEBI’s older tables don’t say which date they use.</li>
+        <li><strong>2010–11 and 2011–12:</strong> SEBI later recounted these years at 51 and 27 IPOs, without saying why. We kept the {num(year(2010).all.n)} and {num(year(2011).all.n)} it published at the time.</li>
+        <li><strong>2011–12:</strong> SEBI’s yearly table counts some bond sales as IPOs. We added up its monthly table instead, which doesn’t.</li>
+        <li><strong>2018–19 and 2019–20:</strong> SEBI’s newest edition shows 123 and 58 IPOs. It seems to go by a different date for these two years, so some IPOs drop out. We used its 2020 edition, which has {num(year(2018).all.n)} and {num(year(2019).all.n)}.</li>
+        <li><strong>Before 2012:</strong> some of the IPOs may have sold bonds or convertible debentures, not only shares.</li>
+        {current && <li><strong>{fyName(current.fy)}:</strong> added up from <a href="/screener/">our list of IPOs</a>, which comes from SEBI’s monthly Bulletins and runs to {month(meta.last)}. For {fyName(2025)}, the full year in both, the Bulletins and the Handbook give the same number of IPOs.</li>}
+      </ul>
+      <h3>Sources</h3>
+      <p>Securities and Exchange Board of India (SEBI):</p>
+      <ul>
+        {Object.values(history.sources).map((s) => <li><a href={s.url}>{s.name}</a></li>)}
+        <li><a href="https://www.sebi.gov.in/sebi_data/commondocs/pt1b1b_h.html">Annual report for 1996–97, on the entry rules</a></li>
+      </ul>
+    </section>
+  </article>
+</Base>
+
+<style>
+  .page { padding-block: 1.5rem 3rem; }
+  h1 { max-inline-size: 21ch; }
+  .page > .lede { margin-block-start: 1.25rem; }
+  .page > section { margin-block-start: clamp(2.5rem, 5vw, 3.75rem); }
+  .note { margin-block-start: 1rem; }
+  ul { list-style: disc; padding-inline-start: 1.25rem; max-inline-size: 62ch; }
+  li + li { margin-block-start: 0.375rem; }
+  strong { font-weight: 600; }
+  tbody th { min-inline-size: 7rem; }
+  thead tr:first-child th { border-block-end: 0; padding-block-end: 0; }
+  thead th[scope='colgroup'] { text-align: center; }
+  thead th[scope='colgroup']::after { content: ''; display: block; margin-inline-start: 0.75rem; border-block-end: 1px solid var(--line); padding-block-end: 0.25rem; }
+  thead tr:first-child th[rowspan] { border-block-end: 1px solid var(--ink-2); padding-block-end: 0.5625rem; }
+  thead tr:nth-child(2) th:first-child { text-align: end; padding-inline-start: 0.75rem; }
+  thead tr:first-child th:last-child { padding-inline-end: 0; }
+  .pair-start { padding-inline-start: 1.5rem; }
+</style>

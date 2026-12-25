@@ -1,6 +1,6 @@
 // Package the built site as a private preview: one page that swaps its content, for a viewer where links to
 // other addresses don't work. Run after `npm run build`:  node scripts/preview.mjs dist preview
-// It also carries data/filings.json, which is what the next daily update starts from.
+// It also carries data/filings.json and data/history.json, which the next daily update starts from.
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 const [dist, out] = process.argv.slice(2);
@@ -51,6 +51,7 @@ for (const [g, list] of Object.entries(groups)) writeFileSync(join(out, 'pages',
 for (const f of ['ipos.json', 'search.json']) cpSync(join(dist, 'data', f), join(out, 'data', f));
 for (const f of readdirSync(join(dist, 'fonts'))) cpSync(join(dist, 'fonts', f), join(out, 'fonts', f));
 cpSync(new URL('../../data/raw/sebi_offers/filings.json', import.meta.url), join(out, 'data', 'filings.json'));
+cpSync(new URL('../sebi/history.json', import.meta.url), join(out, 'data', 'history.json'));
 cpSync(join(dist, 'favicon.svg'), join(out, 'favicon.svg'));
 for (const f of readdirSync(join(dist, '_astro'))) if (/^(find|format|offers|sort-table)\./.test(f)) cpSync(join(dist, '_astro', f), join(out, 'js', f));
 const base = readdirSync(join(dist, '_astro')).find((f) => f.endsWith('.css'));

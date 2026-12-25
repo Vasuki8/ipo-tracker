@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PROSPECTUSES } from '../config';
-import type { Ipo, Meta, Offers } from './types';
+import { HANDBOOK, PROSPECTUSES } from '../config';
+import type { History, Ipo, Meta, Offers } from './types';
 
 const read = <T>(name: string, step: string): T => {
   const path = join(process.cwd(), 'sebi', `${name}.json`);
@@ -14,6 +14,8 @@ export const ipos = read<Ipo[]>('ipos', 'sebi_bulletin');
 export const meta = read<Meta>('meta', 'sebi_bulletin');
 // Written by `python -m pipeline.sebi_offers build`, from the prospectuses on SEBI's site. Not in git.
 export const { checked, offers }: Offers = PROSPECTUSES ? read<Offers>('offers', 'sebi_offers') : { checked: '', offers: [] };
+// Written by `python -m pipeline.sebi_handbook build`, from SEBI's Handbook of Statistics. Not in git.
+export const history: History = HANDBOOK ? read<History>('history', 'sebi_handbook') : { years: [], sources: {} };
 /** Offers SEBI's Bulletin doesn't have yet */
 export const pending = offers.filter((o) => !ipos.some((d) => d.slug === o.slug));
 
