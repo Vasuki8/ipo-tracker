@@ -12,7 +12,8 @@ const files = readdirSync(dist, { recursive: true }).filter((f) => f.endsWith('i
 const pathOf = (f) => ('/' + relative('.', f).replace(/index\.html$/, '')).replace('//', '/');
 const nameOf = (path) => (path === '/' ? 'home' : path.slice(1, -1).replaceAll('/', '-'));
 const known = new Set(files.map((f) => nameOf(pathOf(f))));
-const link = (html) => html.replace(/href="(\/[^"]*)"/g, (_, p) => {
+// A link to a place inside another page goes to the top of that page here
+const link = (html) => html.replace(/href="(\/[^"#]*)(?:#[^"]*)?"/g, (_, p) => {
   if (!p.endsWith('/') || !known.has(nameOf(p))) throw new Error(`no page for ${p}`);
   return `href="#${nameOf(p)}"`;
 });
