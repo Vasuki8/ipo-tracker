@@ -1,0 +1,35 @@
+---
+import Contact from '../components/Contact.astro';
+import TextPage from '../components/TextPage.astro';
+import { HANDBOOK, PROSPECTUSES, SITE_NAME } from '../config';
+import { ipos, meta } from '../lib/data';
+import { month, num } from '../lib/format';
+---
+<TextPage name="About" href="/about/" title={`About ${SITE_NAME}: what it covers and how it’s made`}
+  description={`${SITE_NAME} shows who got the money in every Indian IPO since ${month(meta.first)}, using figures from the market regulator. No tips, no ratings and no grey-market prices.`}>
+    <h1>About {SITE_NAME}</h1>
+    <p class="lede">When a company sells shares to the public for the first time, some of the money can go to the company and some to owners who are selling. {SITE_NAME} shows the split for {num(ipos.length)} Indian IPOs, from {month(meta.first)} to {month(meta.last)}.</p>
+
+    <h2>What’s here</h2>
+    <ul>
+      <li><a href="/who-gets-the-money/">Who gets the money</a>: companies or selling shareholders, by size of IPO.</li>
+      <li><a href="/screener/">Every IPO</a> in a list you can filter and download, with a page for each.</li>
+      {PROSPECTUSES && <li><a href="/upcoming/">Open and upcoming IPOs</a>, from their prospectuses.</li>}
+      <li>The <a href="/records/">largest and most subscribed</a>, and the totals <a href="/year/">for each year</a>.</li>
+      {HANDBOOK && <li><a href="/history/">How many IPOs India has had each year</a> since 1993.</li>}
+      <li><a href="/guides/">Guides</a> to the terms and rules.</li>
+    </ul>
+
+    <h2>What isn’t</h2>
+    <p>There are no tips, ratings or predictions here, and nothing tells you whether to buy. We don’t publish grey-market prices, because they can’t be checked. We don’t show share prices after listing either, because publishing them needs a licence from the exchanges.</p>
+
+    <h2>Who decides what appears</h2>
+    <p>{SITE_NAME} is independent. It isn’t part of SEBI, NSE or BSE, and they haven’t approved it. The list of IPOs is SEBI’s, and the rankings follow its figures. No company can pay to be added, left out or moved up.</p>
+
+    <h2>How it’s made</h2>
+    <p>A program reads the tables in SEBI’s monthly Bulletin, checks that the parts of each row agree, and builds these pages. The figures are copied from SEBI’s tables or worked out from them. Where SEBI’s figures contradict each other, we leave them out and <a href="/methodology/">say so</a>.</p>
+    <p>AI tools helped write the program and the text.</p>
+
+    <h2 id="mistakes">Found a mistake?</h2>
+    <p>Write to <Contact />. Tell us which page it’s on and, if you can, which SEBI document has the right figure. If we’ve got it wrong, we’ll correct it.</p>
+</TextPage>

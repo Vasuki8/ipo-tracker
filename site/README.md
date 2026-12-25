@@ -41,7 +41,9 @@ PROSPECTUSES=yes HANDBOOK=yes npm run dev
 - **Leave `HANDBOOK` unset too.** With it, the site has a page of IPOs each year since 1993, from SEBI's Handbook of Statistics. It needs `sebi/history.json`, which `python -m pipeline.sebi_handbook fetch` and then `build` write.
 - SEBI's website policy asks for permission by email before its material is reproduced. The Bulletin itself only asks for credit, which every page gives.
 - Only the private preview updates by itself, once a day, and only its open and upcoming IPOs (`pipeline/update_preview.sh`). The live site will need its own daily job. Listed IPOs need `sebi_bulletin` run once a month.
-- **Still missing:** a contact address for corrections, a privacy page, and an image for links shared on WhatsApp and elsewhere. The site sets no cookies and loads nothing from other companies, so the privacy page can say just that until there are adverts or visitor statistics.
+- A live build stops unless it is told who readers can write to and who hosts the site: `CONTACT_EMAIL`, `HOST_NAME` and `HOST_PRIVACY_URL`, next to `SITE_URL`. The About and privacy pages show them; other builds show a marked gap instead.
+- The privacy page (`src/pages/privacy.astro`) says there are no cookies, adverts, visitor statistics or files from other companies. Change it, and its date, before adding any of those.
+- **Still missing:** an image for links shared on WhatsApp and elsewhere.
 - The host needs to compress files, answer unknown addresses with `404.html` and status 404, and let browsers keep `/_astro/` and `/fonts/` for a year.
 - The name, IPO Facts, is set in `src/config.ts`. Check that the domain and the trademark are free before launch.
 

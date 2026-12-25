@@ -1,0 +1,19 @@
+---
+/** A page that is mostly text */
+import Base from '../layouts/Base.astro';
+
+interface Props { title: string; description: string; name: string; href: string }
+const { title, description, name, href } = Astro.props;
+---
+<Base {title} {description} trail={[{ name: 'Home', href: '/' }, { name, href }]}>
+  <article class="wrap text-page"><slot /></article>
+</Base>
+
+<style is:global>
+  .text-page { padding-block: 1.5rem 3rem; }
+  .text-page > * + * { margin-block-start: 1rem; }
+  .text-page > * + h2 { margin-block-start: 2.5rem; font-size: 1.625rem; }
+  .text-page ul { list-style: disc; padding-inline-start: 1.25rem; max-inline-size: 62ch; }
+  .text-page li + li { margin-block-start: 0.375rem; }
+  .text-page strong { font-weight: 600; }
+</style>

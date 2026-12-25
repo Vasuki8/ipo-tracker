@@ -1,0 +1,44 @@
+---
+import Contact from '../components/Contact.astro';
+import TextPage from '../components/TextPage.astro';
+import { HOST, SITE_NAME } from '../config';
+import { longDate } from '../lib/format';
+
+// Everything here has to stay true of the code. Change the date when the text changes.
+const CHANGED = '2026-12-25';
+---
+<TextPage name="Privacy" href="/privacy/" title={`Privacy on ${SITE_NAME}`}
+  description={`${SITE_NAME} has no accounts, no cookies, no adverts and no visitor tracking. What our hosting company can see, and what happens if you write to us.`}>
+    <h1>Privacy</h1>
+    <p class="lede">You can use this site without telling us who you are. It has no accounts, sets no cookies and doesn’t track its visitors.</p>
+
+    <h2>What the site doesn’t do</h2>
+    <ul>
+      <li>It has no adverts, visitor statistics or social media buttons.</li>
+      <li>It loads nothing from other companies. The fonts, charts and search all come from this site.</li>
+      <li>It doesn’t ask for your name, phone number, PAN or any other details.</li>
+    </ul>
+
+    <h2>What our hosting company sees</h2>
+    <p>
+      The site runs on computers belonging to {HOST ? HOST.name : <mark>[hosting company]</mark>}. When you open a page, your browser sends them your IP address, the address of the page, the time and what kind of browser you use.
+      They need this to send you the page, and they may keep a record of it to stop attacks and fix faults. {HOST
+        ? <><a href={HOST.privacy}>Their privacy policy</a> says how long.</>
+        : <><mark>[link to their privacy policy]</mark>.</>} We don’t use it to work out who you are.
+    </p>
+    <p>
+      The search box and the filters work inside your browser. What you type reaches the hosting company only when it’s part of a page’s address. That happens if you press Enter in the search box without picking a company, or if you reload or share a filtered list.
+    </p>
+
+    <h2 id="writing">If you write to us</h2>
+    <p>We’ll have your email address and whatever you tell us, and so will the company that provides our email. We use your message to answer you and to correct the site, and for nothing else.</p>
+
+    <h2>Links to other sites</h2>
+    <p>Most of our links to other sites go to SEBI’s. When you follow one, that site can see you came from here, and its own privacy policy applies.</p>
+
+    <h2>Questions, and what you can ask for</h2>
+    <p>Write to <Contact />. You can ask what we hold about you, and ask us to correct or delete it. You can also use this address to complain about how we’ve handled it.</p>
+
+    <h2>If this changes</h2>
+    <p>If we add adverts or visitor statistics, we’ll change this page first and name the companies involved. This page was last changed on {longDate(CHANGED)}.</p>
+</TextPage>

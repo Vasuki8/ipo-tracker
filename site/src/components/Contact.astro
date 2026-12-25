@@ -1,0 +1,5 @@
+---
+/** The address readers can write to, or a gap you can't miss until there is one */
+import { CONTACT } from '../config';
+---
+{CONTACT ? <a href={`mailto:${CONTACT}`}>{CONTACT}</a> : <mark>[contact address]</mark>}

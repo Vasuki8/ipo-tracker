@@ -1,5 +1,5 @@
 ---
-import Base from '../../layouts/Base.astro';
+import TextPage from '../../components/TextPage.astro';
 import { PROSPECTUSES } from '../../config';
 import { ipos, meta } from '../../lib/data';
 import { list, month, num, plural } from '../../lib/format';
@@ -15,9 +15,7 @@ const added = count((d) => d.anchorsAdded === true);
 const addedIn = [...new Set(ipos.filter((d) => d.anchorsAdded).map((d) => d.listed.slice(0, 7)))].sort();
 claim(noTimes === 1, 'one IPO has no subscription figure');
 ---
-<Base title="Where our Indian IPO data comes from, and what’s missing" description="Every figure comes from SEBI. What counts as an IPO, which figures we left out because they don’t add up, and what we can’t show."
-  trail={[{ name: 'Home', href: '/' }, { name: 'Sources and gaps', href: '/methodology/' }]}>
-  <article class="wrap page">
+<TextPage name="Sources and gaps" href="/methodology/" title="Where our Indian IPO data comes from, and what’s missing" description="Every figure comes from SEBI. What counts as an IPO, which figures we left out because they don’t add up, and what we can’t show.">
     <h1>Sources, gaps and corrections</h1>
     <p class="lede">Every figure here comes from the Securities and Exchange Board of India (SEBI), the market regulator. We copy its tables, work out the percentages, and leave out figures that contradict themselves.</p>
 
@@ -51,6 +49,7 @@ claim(noTimes === 1, 'one IPO has no subscription figure');
       For October 2024 to March 2026 we compared our list with SEBI’s yearly Handbook of Statistics. Every month had the same number of mainboard and SME IPOs,
       and the money raised was the same to within ₹3 crore. We haven’t been able to check SEBI’s subscription figures against a second source.
     </p>
+    <p>If you find a mistake, <a href="/about/#mistakes">tell us</a>.</p>
 
     <h2>What’s missing</h2>
     <ul>
@@ -63,16 +62,9 @@ claim(noTimes === 1, 'one IPO has no subscription figure');
         : <li>IPOs that are open for bids or coming up.</li>}
       <li>Grey-market premium. It isn’t regulated, can’t be checked, and we won’t publish it.</li>
     </ul>
-  </article>
-</Base>
+</TextPage>
 
 <style>
-  .page { padding-block: 1.5rem 3rem; }
-  .page > * + * { margin-block-start: 1rem; }
-  .page > * + h2 { margin-block-start: 2.5rem; font-size: 1.625rem; }
-  ul { list-style: disc; padding-inline-start: 1.25rem; max-inline-size: 62ch; }
-  li + li { margin-block-start: 0.375rem; }
-  strong { font-weight: 600; }
   dl { max-inline-size: 46rem; }
   dl div { display: grid; grid-template-columns: 13rem 1fr; gap: 0.25rem 1.5rem; padding-block: 0.625rem; border-block-end: 1px solid var(--line); }
   dt { font-weight: 560; }

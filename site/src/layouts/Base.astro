@@ -93,9 +93,16 @@ const speculate = JSON.stringify({
       <div class="wrap stack">
         <p>
           Source: Securities and Exchange Board of India (SEBI), {handbook && 'Handbook of Statistics and '}<a href={meta.editions.at(-1)!.url}>SEBI Bulletin</a>.{' '}
-          {handbook ? 'The editions are listed above.' : `Covers IPOs listed from ${month(meta.first)} to ${month(meta.last)}.`} <a href="/methodology/">Sources, gaps and corrections</a>.
+          {handbook ? 'The editions are listed above.' : `Covers IPOs listed from ${month(meta.first)} to ${month(meta.last)}.`}
         </p>
         <p>This is a record of what was sold and to whom, not advice on what to buy. {SITE_NAME} isn’t connected to SEBI, NSE or BSE.</p>
+        <nav aria-label="This site">
+          <ul>
+            <li><a href="/about/">About</a></li>
+            <li><a href="/methodology/">Sources, gaps and corrections</a></li>
+            <li><a href="/privacy/">Privacy</a></li>
+          </ul>
+        </nav>
       </div>
     </footer>
   </body>
@@ -114,6 +121,8 @@ const speculate = JSON.stringify({
   .bar > :global(search) { margin-inline-start: auto; }
   main:focus { outline: none; }
   footer { margin-block-start: 2rem; padding-block: 2rem 3rem; background: var(--surface-2); color: var(--ink-2); font-size: 1rem; }
+  footer ul { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+  footer li a { display: inline-block; padding-block: 0.375rem; }
 
   .breadcrumb { padding-block: 1rem 0; font-size: 1rem; }
   .breadcrumb ol { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.5rem; }
