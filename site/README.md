@@ -43,7 +43,6 @@ PROSPECTUSES=yes HANDBOOK=yes npm run dev
 - Only the private preview updates by itself, once a day, and only its open and upcoming IPOs (`pipeline/update_preview.sh`). The live site will need its own daily job. Listed IPOs need `sebi_bulletin` run once a month.
 - A live build stops unless `CONTACT_EMAIL` is set next to `SITE_URL`. The About and privacy pages show the address; other builds show a marked gap instead.
 - The privacy page (`src/pages/privacy.astro`) says there are no cookies, adverts, visitor statistics or files from other companies. Change it, and its date, before adding any of those.
-- **Still missing:** an image for links shared on WhatsApp and elsewhere.
 - **Hosting is Cloudflare's free plan** (Workers static assets), set up in `wrangler.jsonc` and `public/_headers`. In Cloudflare, connect the GitHub repo with root directory `site`, build command `npm run build`, deploy command `npx wrangler@4 deploy`, and `SITE_URL` and `CONTACT_EMAIL` as build variables. Then add the domain to the Worker. Until a domain is added, a deployed copy has no address.
 - In Cloudflare, turn Web Analytics off for the domain (it starts switched on) and leave the bot protection settings off: they can set cookies. `_headers` also makes browsers refuse anything from another company, so adverts or statistics need a change there and on the privacy page.
 - Before launch, open `/cdn-cgi/trace` on the domain with a Jio and an Airtel phone. `colo=BOM` is Mumbai. `SIN`, `LHR` or `CDG` mean Singapore, London or Paris. If it's slow, Amazon CloudFront is the fallback.
@@ -59,4 +58,5 @@ PROSPECTUSES=yes HANDBOOK=yes npm run dev
 - Anything drawn only with a background colour vanishes in Windows high contrast mode. Give new chart parts the class `bar`, which keeps it.
 - Dates are kept as `YYYY-MM-DD` text and compared as text. They are calendar dates, not moments in time.
 - `scripts/preview.mjs` packages the built site as the private preview: one page that swaps its content, for a viewer where ordinary links don't work.
+- `scripts/images.mjs` draws the image for shared links and the phone icons in `public/`. Run it again if the name, logo, font or colours change.
 - The typeface is Anek Latin, served from `public/fonts` under the Open Font License.

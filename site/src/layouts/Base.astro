@@ -52,7 +52,14 @@ const speculate = JSON.stringify({
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={SITE_NAME} />
     <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={new URL('/share.png', Astro.site).href} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={`${SITE_NAME}. Who gets the money: the company, or owners who sell?`} />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
     <link rel="preload" href="/fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin />
     {site && <script is:inline type="application/ld+json" set:html={site} />}
     {crumbs && <script is:inline type="application/ld+json" set:html={crumbs} />}
