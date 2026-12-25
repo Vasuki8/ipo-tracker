@@ -49,6 +49,16 @@ export interface Offer {
   saleShares?: number;
   leads: string[];
   registrar?: string;
+  /** Price a share, in rupees, and the shares in one lot. Missing until the company has announced them. */
+  band?: Band;
+}
+export interface Band {
+  low: number;
+  high: number;
+  lot?: number;
+  /** Two or more reports that agree, or the final prospectus once bidding has closed */
+  from: { name: string; url: string }[];
+  final?: true;
 }
 export interface Offers { checked: string; offers: Offer[] }
 

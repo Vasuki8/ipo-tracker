@@ -7,16 +7,19 @@ import Split from './Split.astro';
 import type { Offer } from '../lib/types';
 import { checked, mainboard } from '../lib/data';
 import { crore, list, longDate, num, share } from '../lib/format';
-import { onSale, today, when } from '../lib/offers';
+import { lotCost, onSale, priceBand, status, today, when, worth } from '../lib/offers';
 import { sellers } from '../lib/stats';
 
 interface Props { o: Offer }
 const { o } = Astro.props;
 const { fresh, sale } = onSale(o);
-const total = o.kind === 'fresh' ? o.fresh : o.fresh !== undefined && o.sale !== undefined ? o.fresh + o.sale : undefined;
+const at = worth(o);
+const total = o.kind === 'fresh' ? at.fresh : o.kind === 'sale' ? at.sale : at.fresh !== undefined && at.sale !== undefined ? at.fresh + at.sale : undefined;
+/** Worked out from a number of shares, so it moves with the price */
+const byPrice = (o.freshShares !== undefined && at.fresh !== undefined) || (o.saleShares !== undefined && at.sale !== undefined);
 const byShares = o.freshShares !== undefined && o.saleShares !== undefined;
 const sold = o.kind === 'fresh' ? 0 : o.kind === 'sale' ? 100
-  : total !== undefined ? (o.sale! / total) * 100
+  : total !== undefined ? (at.sale! / total) * 100
   : byShares ? (o.saleShares! / (o.freshShares! + o.saleShares!)) * 100 : undefined;
 const where = o.kind === 'fresh' ? 'All the shares are new, so all the money goes to the company.'
   : o.kind === 'sale' ? 'Every share is being sold by existing shareholders, so the company gets nothing.'
@@ -27,14 +30,18 @@ const more = sold === undefined ? undefined : (mainboard.filter((d) => sellers(d
 const near = total === undefined ? [] : [...mainboard].sort((a, b) =>
   Math.abs(Math.log2(a.total / total)) + Math.abs(sellers(a) - sold!) / 50 - Math.abs(Math.log2(b.total / total)) - Math.abs(sellers(b) - sold!) / 50).slice(0, 5);
 const facts: [string, string][] = [
-  ['Opens', longDate(o.opens)], ['Closes', longDate(o.closes)], ['Board', 'Mainboard'],
+  ['Opens', longDate(o.opens)], ['Closes', longDate(o.closes)],
+  ...(o.band ? [['Price band', priceBand(o.band)] as [string, string]] : []), ...(o.band?.lot ? [['Lot size', `${num(o.band.lot)} shares`] as [string, string]] : []),
+  ['Board', 'Mainboard'],
   ...(fresh ? [['New shares', fresh] as [string, string]] : []), ...(sale ? [['Sold by shareholders', sale] as [string, string]] : []),
   ['Lead managers', list(o.leads)], ...(o.registrar ? [['Registrar', o.registrar] as [string, string]] : []),
 ];
 const dates = `${longDate(o.opens)} to ${longDate(o.closes)}`;
+const over = status(o, today()) === 'closed';
+const bidding = o.band && `The price band is ${priceBand(o.band)} a share${o.band.lot ? ` and one lot is ${num(o.band.lot)} shares, ${lotCost(o.band)}` : ''}.`;
 ---
-<Base title={`${o.name} IPO: dates, size and who gets the money`}
-  description={`${o.name}’s mainboard IPO takes bids from ${dates}. ${where} Lead ${o.leads.length > 1 ? 'managers' : 'manager'}: ${list(o.leads)}.`}
+<Base title={`${o.name} IPO: ${o.band?.lot ? 'price band, lot size and dates' : 'dates, size and who gets the money'}`}
+  description={`${o.name}’s mainboard IPO takes bids from ${dates}. ${bidding ? `${bidding} ${where}` : `${where} Lead ${o.leads.length > 1 ? 'managers' : 'manager'}: ${list(o.leads)}.`}`}
   trail={[{ name: 'Home', href: '/' }, { name: 'Open and upcoming', href: '/upcoming/' }, { name: o.name, href: `/ipo/${o.slug}/` }]}>
   <header class="wrap head" data-offer data-opens={o.opens} data-closes={o.closes}>
     <h1>{o.name} IPO</h1>
@@ -44,12 +51,34 @@ const dates = `${longDate(o.opens)} to ${longDate(o.closes)}`;
   <div class="wrap body">
     <div class="stack main">
       <section class="block">
+        <h2>Price and lot size</h2>
+        {o.band
+          ? <>
+              <dl class="ends start">
+                <div><dt>Price band, a share</dt><dd>{priceBand(o.band)}</dd></div>
+                {o.band.lot && <div><dt>One lot</dt><dd>{num(o.band.lot)} shares</dd></div>}
+                {o.band.lot && <div><dt>One lot at the top price</dt><dd>{lotCost(o.band)}</dd></div>}
+              </dl>
+              {!over && <p>One lot is the smallest bid you can make, and larger bids go up in whole lots. The company sets the final price within the band after bidding closes.</p>}
+              {!o.band.lot && <p class="quiet">We don’t have the lot size{!o.band.final && ' yet'}.</p>}
+              <p class="quiet">
+                {o.band.final ? 'From the ' : 'Not from SEBI: these figures come from '}{o.band.from.map((r, i) => (
+                  <>{i > 0 && (i === o.band!.from.length - 1 ? ' and ' : ', ')}<a href={r.url}>{r.name === 'Final prospectus' ? 'final prospectus' : r.name}</a></>
+                ))}{o.band.final ? ' on SEBI’s site.' : `, which agree. ${over ? 'We check them against the final prospectus once SEBI publishes it.' : 'Check them with your broker before you bid.'}`}
+              </p>
+            </>
+          : over
+            ? <p>We don’t have these. They will appear here once SEBI publishes the final prospectus.</p>
+            : <p>Not known yet. The company must announce its price band at least two working days before bidding opens. The prospectus it filed with SEBI leaves both blank.</p>}
+      </section>
+      <section class="block">
         <h2>What’s on sale</h2>
         {sold !== undefined && <div class="big"><Split fresh={100 - sold} ofs={sold} /></div>}
         <dl class="ends">
           {fresh && <div><dt><i class="swatch"></i>New shares, money to the company</dt><dd>{fresh}</dd></div>}
           {sale && <div><dt><i class="swatch sold"></i>Existing shares, money to those selling</dt><dd>{sale}</dd></div>}
         </dl>
+        {byPrice && <p class="quiet">The prospectus gives {o.freshShares !== undefined && o.saleShares !== undefined ? `${num(o.freshShares)} new and ${num(o.saleShares)} existing shares` : o.freshShares !== undefined ? `the new shares as a number, ${num(o.freshShares)}` : `the existing shares as a number, ${num(o.saleShares!)}`}. We’ve worked out the money at the top of the price band.</p>}
         {sold === undefined && <p class="quiet">The prospectus gives one part in rupees and the other in shares, so the split can’t be worked out until the price is set.</p>}
         {more !== undefined && o.kind !== 'fresh' && <p>That is a larger part going to sellers than in {share(more)} of the {num(mainboard.length)} mainboard IPOs we have on record.</p>}
       </section>
@@ -62,7 +91,6 @@ const dates = `${longDate(o.opens)} to ${longDate(o.closes)}`;
       <section class="block">
         <h2>Not known yet</h2>
         <p>
-          SEBI’s copy of the prospectus leaves out the price band and lot size. The company announces them in newspaper advertisements a few days before bidding opens.
           The final price, subscription and listing date will appear here once they are in SEBI’s Bulletin, usually one to two months after listing.
         </p>
       </section>
@@ -92,6 +120,7 @@ const dates = `${longDate(o.opens)} to ${longDate(o.closes)}`;
   .block h2, aside h2 { font-size: clamp(1.375rem, 1.25rem + 0.6vw, 1.75rem); }
   .big :global(.split) { block-size: 2.5rem; border-radius: var(--radius); }
   .ends { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.75rem 2rem; }
+  .ends.start { justify-content: start; gap: 0.75rem 2.5rem; }
   .ends dt { color: var(--ink-2); }
   .ends dd { font-size: 1.375rem; font-weight: 600; font-stretch: 90%; }
   .sources { --space: 0.5rem; margin-block-start: 1.5rem; }

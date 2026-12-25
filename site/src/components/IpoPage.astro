@@ -7,6 +7,7 @@ import Split from './Split.astro';
 import type { Ipo, Offer } from '../lib/types';
 import { ipos, isWhole, meta, monthsOf, yearOf } from '../lib/data';
 import { crore, list, longDate, month, num, ordinal, rupees, share, times } from '../lib/format';
+import { priceBand } from '../lib/offers';
 import { rank, sellers, setAside, similar } from '../lib/stats';
 
 interface Props { d: Ipo; offer?: Offer }
@@ -35,6 +36,8 @@ const facts = [
   ...fact('Board', d.platform ? `SME, on ${d.platform}` : 'Mainboard'),
   ...fact('Shares sold', d.shares !== undefined && num(d.shares)),
   ...fact('Subscribed', d.times !== undefined && times(d.times)),
+  ...fact('Price band', offer?.band && priceBand(offer.band)),
+  ...fact('Lot size', offer?.band?.lot !== undefined && `${num(offer.band.lot)} shares`),
   ...fact('Open for bids', offer && `${longDate(offer.opens)} to ${longDate(offer.closes)}`),
   ...fact('Lead managers', offer && list(offer.leads)),
   ...fact('Registrar', offer?.registrar),

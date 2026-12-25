@@ -14,7 +14,7 @@ import { month, num } from '../lib/format';
     <ul>
       <li><a href="/who-gets-the-money/">Who gets the money</a>: companies or selling shareholders, by size of IPO.</li>
       <li><a href="/screener/">Every IPO</a> in a list you can filter and download, with a page for each.</li>
-      {PROSPECTUSES && <li><a href="/upcoming/">Open and upcoming IPOs</a>, from their prospectuses.</li>}
+      {PROSPECTUSES && <li><a href="/upcoming/">Open and upcoming IPOs</a>, with their dates, price bands and lot sizes.</li>}
       <li>The <a href="/records/">largest and most subscribed</a>, and the totals <a href="/year/">for each year</a>.</li>
       {HANDBOOK && <li><a href="/history/">How many IPOs India has had each year</a> since 1993.</li>}
       <li><a href="/guides/">Guides</a> to the terms and rules.</li>
@@ -28,7 +28,7 @@ import { month, num } from '../lib/format';
 
     <h2>How it’s made</h2>
     <p>A program reads the tables in SEBI’s monthly Bulletin, checks that the parts of each row agree, and builds these pages. The figures are copied from SEBI’s tables or worked out from them. Where SEBI’s figures contradict each other, we leave them out and <a href="/methodology/">say so</a>.</p>
-    <p>AI tools helped write the program and the text.</p>
+    <p>AI tools helped write the program and the text.{PROSPECTUSES && <> One also looks up the price band and lot size of open IPOs, which <a href="/methodology/">come from news and broker sites</a> until SEBI publishes the final prospectus.</>}</p>
 
     <h2 id="mistakes">Found a mistake?</h2>
     <p>Write to <Contact />. Tell us which page it’s on and, if you can, which SEBI document has the right figure. If we’ve got it wrong, we’ll correct it.</p>

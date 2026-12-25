@@ -1,5 +1,5 @@
-import { crore, dayMonth, num } from './format';
-import type { Offer } from './types';
+import { crore, dayMonth, num, rupees } from './format';
+import type { Band, Offer } from './types';
 
 /** Today's date in India, wherever the page is read. */
 export const today = (now = new Date()): string => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
@@ -19,12 +19,23 @@ export function when(o: Dates, on: string): string {
   }
 }
 
-const part = (amount: number | undefined, shares: number | undefined) =>
-  (amount !== undefined ? crore(amount) : shares !== undefined ? `${num(shares)} shares` : undefined);
+/** "₹100 to ₹106" */
+export const priceBand = (b: Band): string => `${rupees(b.low)} to ${rupees(b.high)}`;
+/** What the smallest bid costs at the top of the band */
+export const lotCost = (b: Band): string | undefined => (b.lot === undefined ? undefined : `₹${num(b.lot * b.high)}`);
 
-/** What is on sale: new shares, existing shares, or both, in money where the prospectus gives it. */
+/** New and existing shares in ₹ crore. Where the prospectus only counts shares, that is at the top of the price band. */
+export function worth(o: Offer): { fresh?: number; sale?: number } {
+  const money = (amount?: number, shares?: number) => amount ?? (shares !== undefined && o.band ? (shares * o.band.high) / 1e7 : undefined);
+  return { fresh: money(o.fresh, o.freshShares), sale: money(o.sale, o.saleShares) };
+}
+
+/** What is on sale: new shares, existing shares, or both, in money where we know it. */
 export function onSale(o: Offer): { fresh?: string; sale?: string } {
-  const [fresh, sale] = [part(o.fresh, o.freshShares), part(o.sale, o.saleShares)];
+  const at = worth(o);
+  const part = (given?: number, money?: number, shares?: number) =>
+    (given !== undefined ? crore(given) : money !== undefined ? `about ${crore(money)}` : shares !== undefined ? `${num(shares)} shares` : undefined);
+  const [fresh, sale] = [part(o.fresh, at.fresh, o.freshShares), part(o.sale, at.sale, o.saleShares)];
   return {
     ...(o.kind !== 'sale' && o.kind && { fresh: fresh ?? 'amount not given' }),
     ...(o.kind !== 'fresh' && o.kind && { sale: sale ?? 'amount not given' }),

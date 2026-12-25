@@ -80,7 +80,9 @@ def test_only_new_prospectuses_are_downloaded(tmp_path, monkeypatch):
 
     def get(url):
         asked.append(url)
-        return "".join(row.format(n, 21) for n in names).encode() if url == o.LIST_URL else b"%PDF" + url.encode()
+        if url in (o.LIST_URL, o.FINAL_URL):
+            return "".join(row.format(n, 21) for n in names).encode()
+        return b"%PDF" + url.encode()
 
     def read(path):
         if b"Iota" in path.read_bytes():
@@ -92,12 +94,88 @@ def test_only_new_prospectuses_are_downloaded(tmp_path, monkeypatch):
     (tmp_path / "ipos.json").write_text("[]")
     offers = lambda: [d["name"] for d in json.loads((tmp_path / "offers.json").read_text())["offers"]]
     o.fetch(), o.build()
-    assert len(asked) == 11 and len(offers()) == 9
+    assert len(asked) == 12 and len(offers()) == 9
 
     for pdf in raw.glob("*.pdf"):
         pdf.unlink()
     asked.clear()
     names[0] = "Epsilon"  # a new prospectus pushes the oldest off SEBI's list
     o.fetch(), o.build()
-    assert [u.rsplit("/", 1)[1] for u in asked[1:]] == ["Epsilon.pdf", "Iota.pdf"]  # one we couldn't read is tried again
+    assert [u.rsplit("/", 1)[1] for u in asked[1:-1]] == ["Epsilon.pdf", "Iota.pdf"]  # one we couldn't read is tried again
     assert offers() == sorted(["Alpha", *names[:9]])
+
+
+@pytest.mark.parametrize("text, found", [
+    ("Bid Lot 98 Equity Shares of face value of ₹ 10/- each and in multiples of 98 Equity Shares of face value of ₹ 10/- each thereafter", {"lot": 98}),
+    ("Bid Lot 35 Equity Shares of face value of ₹1 each and in multiples of 35 Equity Shares of face value of ₹1 each thereafter "
+     "Cap Price The higher end of the Price Band being ₹ 425 per Equity Share, above which "
+     "Floor Price The lower end of the Price Band being ₹ 404 per Equity Share", {"low": 404, "high": 425, "lot": 35}),
+    ("Cap Price The higher end of the Price Band, i.e., ₹ 13 per Equity Share Floor Price The lower end of the Price Band, in this case ₹12 per "
+     "Bid Lot 1,153 Equity Shares of face value of ₹1 each and in multiples of 1,153 Equity Shares", {"low": 12, "high": 13, "lot": 1153}),
+    ("Floor Price The lower end of the Price Band, subject to any revision(s) thereto, not being less than the face value of Equity Shares, at or above "
+     "which the Offer Price Price Band of a minimum price (Floor Price) of ₹163 and the maximum price (Cap Price) of ₹172.", {"low": 163, "high": 172}),
+    ("Price Band Price band of a minimum price of ₹[●] per Equity Share (Floor Price) and the maximum price of ₹[●] per Equity Share", {}),
+])
+def test_price_band_in_a_final_prospectus(text, found):
+    assert o.terms(text) == found
+
+
+@pytest.mark.parametrize("figures", [(100, 104), (100, 121), (100, 106, 94), (100, 106, 142)])
+def test_figures_sebis_rules_dont_allow(figures):
+    with pytest.raises(ValueError):
+        o.check(*figures)
+
+
+@pytest.fixture
+def one_ipo(tmp_path, monkeypatch):
+    """Alpha has a prospectus and nothing else. Returns what the site would show for it."""
+    monkeypatch.setattr(o, "RAW", tmp_path), monkeypatch.setattr(o, "SITE", tmp_path), monkeypatch.setattr(o, "PAUSE", 0)
+    monkeypatch.setattr(o, "_india", lambda: "2026-12-25")
+    (tmp_path / "ipos.json").write_text("[]")
+    (tmp_path / "filings.json").write_text(json.dumps({"checked": "2026-12-24", "filings": [
+        {"id": "alpha-rhp_1", "page": "p", "filed": "2026-12-21", "name": "Alpha Limited", "found": {"opens": "2026-12-28", "closes": "2026-12-30", "leads": []}}]}))
+
+    def shown():
+        o.build()
+        return json.loads((tmp_path / "offers.json").read_text())["offers"][0].get("band")
+    return shown
+
+
+REPORTS = [["Paper", "https://www.paper.in/alpha"], ["Broker", "https://broker.com/alpha"]]
+
+
+def test_a_price_band_needs_two_sites(one_ipo, capsys):
+    assert one_ipo() is None
+    assert "alpha-rhp_1 | Alpha | opens 2026-12-28" in capsys.readouterr().out
+    for reports in (REPORTS[:1], [REPORTS[0], ["Paper again", "https://paper.in/beta"]], [REPORTS[0], ["Broker", "broker.com/alpha"]]):
+        with pytest.raises(SystemExit):
+            o.price("alpha-rhp_1", 100, 106, 141, reports)
+    assert one_ipo() is None
+    o.price("alpha-rhp_1", 100, 106, None, REPORTS)
+    assert one_ipo() == {"low": 100, "high": 106, "from": [{"name": n, "url": u} for n, u in REPORTS]}
+    assert "lot size only" in capsys.readouterr().out
+    o.price("alpha-rhp_1", 100, 106, 141, REPORTS)
+    assert one_ipo()["lot"] == 141
+    assert "No price band wanted" in capsys.readouterr().out
+
+
+def test_the_final_prospectus_wins(one_ipo, tmp_path, monkeypatch, capsys):
+    o.price("alpha-rhp_1", 100, 106, 140, REPORTS)
+    row = ("<tr role='row'><td>Dec 31, 2026</td><td><a href=\"https://www.sebi.gov.in/filings/public-issues/dec-2026/{0}-limited-prospectus_9.html\">"
+           "{0} Limited - Prospectus</a></td></tr>")
+    page = "".join(row.format(n) for n in ["Alpha", *(f"Other{chr(65 + i)}" for i in range(9))]).encode()
+    asked = []
+
+    def get(url):
+        asked.append(url)
+        return page if url == o.FINAL_URL else b"src='https://www.sebi.gov.in/sebi_data/attachdocs/dec-2026/1.pdf'" if url.endswith("html") else b"%PDF"
+    monkeypatch.setattr(o, "_get", get), monkeypatch.setattr(o, "read_final", lambda path: {"low": 100, "high": 106, "lot": 141})
+    saved = json.loads((tmp_path / "filings.json").read_text())
+    known = {f["id"]: f for f in saved["filings"]}
+    o.finals(known)
+    assert "NEWS REPORTS WERE WRONG: {'lot': 140}" in capsys.readouterr().out
+    (tmp_path / "filings.json").write_text(json.dumps(saved))
+    shown = one_ipo()
+    assert shown["lot"] == 141 and shown["final"] and shown["from"][0]["url"].endswith("prospectus_9.html")
+    o.finals(known)
+    assert len(asked) == 4  # the list twice, its page and the document once

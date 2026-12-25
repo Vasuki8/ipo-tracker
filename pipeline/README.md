@@ -27,10 +27,14 @@ python -m pipeline.sebi_bulletin build
 ```bash
 # Daily
 python -m pipeline.sebi_offers fetch
-python -m pipeline.sebi_offers build
+python -m pipeline.sebi_offers build    # lists the open and upcoming IPOs that still need a price band
+python -m pipeline.sebi_offers price ID --low 100 --high 106 --lot 141 \
+    --report 'First site' https://… --report 'Second site' https://…
 ```
 
-`update_preview.sh` does the daily part in one go from a clean checkout, then builds the site and packages the private preview in `site/preview/`. It needs `data/filings.json` and `data/history.json` from the current preview. The first records what every prospectus so far said, and the second holds the yearly totals, which aren't in git. SEBI's list only goes back about a month, so without the first file older open IPOs would be lost, and with it only new prospectuses are downloaded.
+SEBI's copy of a prospectus leaves out the price band and lot size until bidding has closed. Companies announce them at least two working days before it opens, so someone, or a scheduled AI task, looks them up and records them with `price`. It refuses fewer than two sites, and figures that SEBI's rules don't allow. `fetch` later reads the final prospectus, which replaces the reports and says so if they were wrong.
+
+`update_preview.sh` does the daily part from a clean checkout in two halves, `read` and `build`, so that price bands can be recorded in between. The second half builds the site and packages the private preview in `site/preview/`. The first needs `data/filings.json` and `data/history.json` from the current preview. The first records what every prospectus so far said, and the second holds the yearly totals, which aren't in git. SEBI's list only goes back about a month, so without the first file older open IPOs would be lost, and with it only new prospectuses are downloaded.
 
 `build` writes to `site/sebi/`. It checks that the parts of each row agree, blanks the ones that don't, and prints every row that needs a look. It stops if a month is missing or if a month the site already has would be lost. Corrections and misspelt names go in `sebi_known_issues.json`.
 

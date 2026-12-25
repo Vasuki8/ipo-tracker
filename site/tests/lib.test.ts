@@ -3,7 +3,7 @@ import { ticks } from '../src/lib/axis';
 import { csv } from '../src/lib/csv';
 import { band, crore, date, dayMonth, list, month, ordinal, rupees, share, times } from '../src/lib/format';
 import { allYears, countYear, fyName, fyOf } from '../src/lib/history';
-import { onSale, status, today, when } from '../src/lib/offers';
+import { lotCost, onSale, priceBand, status, today, when, worth } from '../src/lib/offers';
 import { bySize, claim, median, rank, sellers, setAside, similar, summarise } from '../src/lib/stats';
 import type { Ipo, Offer } from '../src/lib/types';
 import { type Entry, find } from '../src/scripts/find';
@@ -98,6 +98,14 @@ describe('open and upcoming IPOs', () => {
     expect(offer({ kind: 'fresh', fresh: 550 })).toEqual({ fresh: '₹550 crore' });
     expect(offer({ kind: 'sale' })).toEqual({ sale: 'amount not given' });
     expect(offer({})).toEqual({});
+  });
+  it('counts shares at the top of the price band once there is one', () => {
+    const band = { low: 100, high: 106, lot: 141, from: [] };
+    const oswal: Offer = { slug: 'a', name: 'A', filed: '', page: '', leads: [], ...o, kind: 'both', fresh: 300, saleShares: 12736000, band };
+    expect(worth(oswal).sale).toBeCloseTo(135, 1);
+    expect(worth({ ...oswal, band: undefined })).toEqual({ fresh: 300, sale: undefined });
+    expect(onSale(oswal)).toEqual({ fresh: '₹300 crore', sale: 'about ₹135 crore' });
+    expect([priceBand(band), lotCost(band), lotCost({ ...band, lot: undefined })]).toEqual(['₹100 to ₹106', '₹14,946', undefined]);
   });
 });
 

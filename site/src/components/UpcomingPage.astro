@@ -4,8 +4,8 @@ import OfferList from './OfferList.astro';
 import { checked, offers } from '../lib/data';
 import { longDate, plural } from '../lib/format';
 ---
-<Base title="Open and upcoming mainboard IPOs in India: dates and what’s on sale"
-  description={`Mainboard IPOs open for bids now, opening soon and just closed, with dates and how much goes to selling shareholders. From ${plural(offers.length, 'prospectus', 'prospectuses')} on SEBI’s site.`}
+<Base title="Open and upcoming mainboard IPOs in India: price bands, lot sizes and dates"
+  description={`Mainboard IPOs open for bids now, opening soon and just closed, with price bands, lot sizes and how much goes to selling shareholders. From ${plural(offers.length, 'prospectus', 'prospectuses')} on SEBI’s site.`}
   trail={[{ name: 'Home', href: '/' }, { name: 'Open and upcoming', href: '/upcoming/' }]}>
   <section class="wrap page stack">
     <h1>Open and upcoming IPOs</h1>
@@ -15,8 +15,12 @@ import { longDate, plural } from '../lib/format';
     </p>
     <div class="lists"><OfferList offers={offers} /></div>
     <div class="notes stack">
+      <h2>Price bands and lot sizes</h2>
+      <p>
+        Companies must announce the price band at least two working days before bidding opens. The prospectus SEBI publishes before that leaves the price band and lot size blank, so we take them from news and broker sites,
+        and only when two agree. Each IPO’s page links to them. After bidding closes, we check them against the final prospectus when SEBI publishes it. Always check them with your broker before you bid.
+      </p>
       <h2>What this list leaves out</h2>
-      <p>The price band and lot size. SEBI’s copy of each prospectus leaves them blank, because companies announce them in newspaper advertisements a few days before bidding.</p>
       <p>SME IPOs. Their prospectuses go to the exchanges, not to the SEBI list we read.</p>
       <p>Changes made after the prospectus. A company can extend its dates or change its offer, so check with your broker before you bid.</p>
     </div>
@@ -28,4 +32,5 @@ import { longDate, plural } from '../lib/format';
   .lists { margin-block-start: 2.25rem; }
   .notes { margin-block-start: 3.5rem; --space: 0.75rem; }
   .notes h2 { font-size: 1.375rem; }
+  .notes p + h2 { margin-block-start: 2rem; }
 </style>
